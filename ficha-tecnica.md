@@ -13,7 +13,7 @@ Esta ficha resume **cómo se construye el proyecto** en la etapa final del curso
 | **Dificultad** | ★★★ |
 | **Machine Learning** | Orange con el complemento *Text* (referencia frente al LLM) |
 | **Conexión modelo–flujo** | El LLM clasifica en el flujo y Orange sirve de referencia de validación |
-| **Orquestación** | Make + AppSheet |
+| **Orquestación** | Fase posterior opcional; no requerida para las fases 001/002 |
 | **Base de conocimiento del RAG** | Contrato, plan de tarifas y régimen de usuarios; excluye PQRS y datos personales |
 | **Complejidad del despliegue** | Medio |
 | **Código del proyecto** | `p03` |
@@ -53,19 +53,29 @@ La constitución `.specify/memory/constitution.md` aplica Spec-Driven Developmen
 «la IA propone y la persona decide» y diseño para el fallo, además de estas reglas
 propias del proyecto:
 
-1. Nada sale al cliente sin un `aprobado_por` válido, asociado a la respuesta final.
-2. Todo borrador generado cita contrato, tarifa o norma; sin fuente verificable →
-   «sin fundamento» y revisión manual.
-3. Las PQRS con datos personales no se guardan en el índice RAG ni en registros
-   de texto; los logs contienen solo metadatos operativos mínimos.
+1. **I. Fundamentado o nada:** cada respuesta usa solo fragmentos citables de
+   fuentes aprobadas; sin fundamento, pasa a revisión y no se envía.
+2. **II. Curaduría antes que código:** solo conocimiento vigente y aprobado
+   entra al RAG.
+3. **III. Local primero, nube igual:** fase local primero y GCP con el mismo
+   código y contratos, cambiando solo proveedores/configuración.
+4. **IV. Evaluación antes de desplegar:** GCP queda bloqueado hasta cumplir y
+   evidenciar las metas locales.
+5. **V. Persona en el circuito:** asuntos sensibles requieren decisión humana;
+   el envío conserva `aprobado_por` ligado al texto final exacto.
+6. **VI. Privacidad y seguridad:** Ley 1581, sin PQRS personales en RAG/logs,
+   secretos fuera del repositorio y fallos seguros ante entrada no confiable.
+7. **VII. Costo cero en reposo:** política `delete_all`; después del uso se
+   eliminan todos los recursos de fase facturables, incluidas bases de datos y
+   secretos, no solo escala a cero.
 
 ## 4. Specs de Spec Kit
 
 | Spec | Qué construye |
 |---|---|
-| `specs/001-clasificar-y-redactar-local/` | Clasifica en JSON y redacta un borrador fundamentado con citas. |
-| `specs/002-flujo-make-appsheet/` | Recepción → radicado → servicio → acuse; vencimientos; envío aprobado. |
-| `specs/003-despliegue-gcp/` | Copia de la spec de despliegue del ejemplo, con `CODIGO_PROYECTO=p03` y el servicio `pqrs-a-tiempo`. |
+| `specs/001-clasificar-y-redactar-local/` | Construye y evalúa localmente FastAPI + Streamlit, Ollama y PostgreSQL + pgvector en Docker Compose; incluye RAG curado, revisión y pruebas de aceptación. |
+| `specs/002-despliegue-gcp/` | Integra y despliega en GCP el mismo producto local ya aceptado; cambia configuración/adaptadores, prueba paridad y elimina todos los recursos creados al terminar. |
+| Fase 003 (opcional, diferida) | Automatización externa con Make/n8n, solo si se aprueba; no forma parte del alcance actual. |
 
 Cada spec recorre el ciclo `/speckit-constitution` → `/speckit-specify` → `/speckit-clarify` → `/speckit-plan` → `/speckit-tasks` → `/speckit-analyze` → `/speckit-implement`.
 
@@ -79,25 +89,26 @@ Las metas se registran en `docs/informes/evaluacion_local` antes de pasar a la n
 
 ## 6. Google Cloud
 
-- Cloud Run: `/clasificar`, `/borrador` y `/salud`.
-- Vertex AI (Gemini y embeddings).
-- Cloud Storage (índice) · Secret Manager.
+- Cloud Run ejecuta los componentes FastAPI y Streamlit que ya pasaron aceptación local.
+- Vertex AI usa Gemini y `text-multilingual-embedding-002`; Cloud SQL usa PostgreSQL + pgvector.
+- Secret Manager e identidad de servicio gestionan credenciales; nunca incluir secretos en Git o imágenes.
+- Se despliega solo con evidencia de aceptación local y autorización explícita para el proyecto exacto.
 
-> Los festivos y AppSheet siguen igual en Make.
+> Make/AppSheet y el envío automatizado de mensajes quedan fuera de las fases 001/002.
 
-Lo que se despliega se **borra el mismo día**, con evidencia en `docs/informes/despliegue` e `docs/informes/borrado`.
+Lo que se despliega se **borra después de cada prueba o demostración** según la política `delete_all`. Se eliminan todos los recursos creados para la fase, incluidos Cloud Run, Cloud SQL, Secret Manager, artefactos, imágenes, redes e identidades; reducir Cloud Run a cero réplicas no basta. La destrucción debe ser idempotente, confirmar el proyecto y la allowlist exactos, proteger recursos ajenos y conservar únicamente evidencia sintética local.
 
 ## 7. Guion del Demo (12 min)
 
-**Desplegar** → 3 PQRS de ejemplo → Borrador citado → Aprobar y enviar → Alerta de vencimiento → **Borrar**
+**Desplegar** → 3 PQRS sintéticas → Borrador citado → Revisión/aprobación humana → Verificar paridad y salud → **Destruir todos los recursos**
 
 ## 8. Cronograma del proyecto
 
 | Fechas | Etapa | Qué hace el equipo en este proyecto | Puerta |
 |---|---|---|---|
 | 14 y 15 Nov | Definición del alcance y Spec Kit | Leer la ficha, definir qué va y qué no va al RAG (sección 2), instalar las herramientas y escribir la constitución con los principios de la sección 3. | — |
-| 21 Nov | Crear la spec e implementarla | Escribir y aclarar `001-clasificar-y-redactar-local` y `002-flujo-make-appsheet`, generar plan y tareas, armar el set de prueba e implementar por historia. | P0 · spec |
-| 22 al 27 Nov | Solución de temas locales | Correr las pruebas de la sección 5, corregir y calibrar hasta cumplir las metas. | P1 · `v1.0-local` |
-| 28 y 29 Nov | Despliegue en la nube | Aplicar `003-despliegue-gcp`: desplegar, verificar y borrar (sección 6). | P2 · nube |
+| 21 Nov | Especificación de fase 001 | Especificar y planear el producto local `001-clasificar-y-redactar-local`; aprobación humana antes de implementar. | P0 · spec |
+| 22 al 27 Nov | Implementación y evaluación local | Implementar FastAPI + Streamlit, Ollama y PostgreSQL + pgvector local; probar privacidad, fundamento y aprobación. | P1 · aceptación local |
+| 28 y 29 Nov | Integración temporal en GCP | Aplicar `002-despliegue-gcp` solo si se supera el gate local; desplegar, verificar paridad y destruir todos los recursos. | P2 · GCP + `delete_all` |
 | 1 al 6 Dic | Bootcamp | No hay clase. | — |
-| 12 y 13 Dic | Demo | Desplegar desde cero, presentar con el guion de la sección 7 y borrar con evidencia. | Demo · `v1.0-demo` |
+| 12 y 13 Dic | Demo | Desplegar tras aprobación, presentar con el guion de la sección 7 y destruir con evidencia sintética local. | Demo · `v1.0-demo` |

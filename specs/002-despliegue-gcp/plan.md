@@ -1,133 +1,152 @@
-# Plan de implementación: Despliegue en Google Cloud con perfil GCP
+# Plan de implementación: Integración temporal del producto aceptado en GCP
 
-**Rama**: `main` (la spec identifica la característica `002-despliegue-gcp`) | **Fecha**: 2026-11-29 | **Spec**: [spec.md](spec.md)
+**Rama**: `main` (feature `002-despliegue-gcp`) | **Fecha**: 2026-11-29 | **Spec**: [spec.md](spec.md)
 
-**Entrada**: Especificación de `specs/002-despliegue-gcp/spec.md`
+**Entrada**: `specs/002-despliegue-gcp/spec.md`, Constitución v2.0.0 y artefactos locales vigentes de `specs/001-clasificar-y-redactar-local/`.
 
-> **Alcance de este artefacto**: diseño para revisión, no implementación. La spec consultada está en estado `Draft`. `tasks.md` ya fue generado como lista de trabajo futuro, pero no aprueba las decisiones pendientes ni autoriza la implementación. No se modificó código, no se desplegó ni se accedió a proyectos, secretos o servicios cloud. No existe un script local `setup-plan` en `.specify/scripts/`; por tanto, no se ejecutó el paso de setup ni se obtuvo JSON de metadatos. Rama y estado se comprobaron directamente con Git. Los cambios de código/infraestructura que se deriven de este plan quedan sujetos a las aprobaciones indicadas abajo.
+> **Alcance**: este es un plan de diseño, no una implementación ni autorización de nube. Fase 1 debe completar, ejecutar y aceptar localmente FastAPI y Streamlit como un solo producto, con Ollama y PostgreSQL + pgvector en Docker Compose. Fase 2 solo configura e integra ese mismo producto en GCP mediante adaptadores; no crea por primera vez la interfaz, el backend, las reglas o los controles. No se ejecutan comandos GCP, se leen secretos ni se accede a proyectos o servicios cloud. El script `.specify/scripts/setup-plan.ps1` no está presente; la carpeta de feature proviene de `.specify/feature.json` y la rama activa se comprobó como `main`.
 
 ## Resumen
 
-Preparar —una vez resueltas las puertas de decisión— un perfil `RAG_PERFIL=gcp` que ejecute las capacidades de FastAPI y una futura interfaz Streamlit en Cloud Run, use Gemini/Vertex AI y `text-multilingual-embedding-002`, y conecte PostgreSQL con pgvector en Cloud SQL. El perfil local solicitado conservaría Ollama y PostgreSQL/pgvector local con Docker Compose. Secret Manager e identidad de servicio protegerían las credenciales; las operaciones de desplegar, apagar y encender deberían converger de forma repetible sin eliminar recursos con estado.
+La fase 2 toma una versión concreta del producto fase 1 que ya incluye FastAPI y Streamlit, pasó sus pruebas locales y superó la puerta de aceptación. Despliega ambos componentes existentes en Cloud Run, conserva Streamlit como consumidor HTTP de FastAPI y cambia únicamente configuración/adaptadores: Ollama local pasa a Vertex AI Gemini y `text-multilingual-embedding-002`; PostgreSQL + pgvector local pasa a Cloud SQL PostgreSQL + pgvector; los secretos se obtienen mediante Secret Manager. Contratos HTTP, lógica de negocio, taxonomías, criterios de fundamento, estados, revisión humana y reglas de aprobación permanecen iguales.
 
-La inspección de este checkout confirma que lo anterior es **destino de la spec, no estado implementado**: hay una API FastAPI con `/clasificar`, `/borrador` y `/salud`, reglas de clasificación locales y un validador utilitario de aprobación. No se encontraron interfaz Streamlit, cliente/adaptador funcional de Ollama, selector `RAG_PERFIL`, conexión PostgreSQL/pgvector, Dockerfile, Compose, ni scripts de infraestructura. Los adaptadores Vertex, GCS y Secret Manager presentes son stubs/protocolos, no integraciones operativas. La aceptación del plan se centra en preservar reglas/privacidad/aprobación y demostrar salud, aislamiento de perfiles e idempotencia con pruebas sin nube; ninguna prueba real de GCP forma parte de este trabajo de planificación.
+Antes de cualquier despliegue, para la misma versión candidata debe verificarse evidencia local de **al menos 40 PQRS sintéticas etiquetadas, precisión global ≥85 %, citas válidas y trazables, cero borradores sin fundamento o no respaldados liberados, y pruebas aprobadas de privacidad y aprobación exacta**. Esa puerta no puede sustituirse por pruebas cloud. El uso real de GCP requiere autorización separada y vigente.
 
-**Decisión de seguridad provisional y reversible**: hasta que la persona responsable apruebe los límites de datos, el texto de PQRS, datos personales, resúmenes y borradores no se enviarán a Vertex ni a otros servicios externos, ni se guardarán en RAG o logs. Tampoco se diseñará persistencia de casos con datos personales. Esta cautela preserva la Constitución y el plan de fase 001; si impide satisfacer alguna parte de FR-003/FR-004, la implementación debe esperar a una decisión explícita, no cambiar esa política por inferencia.
+El ciclo operativo es exclusivamente **autorizar → desplegar → verificar → destruir → verificar destrucción**. Después de cada demo/prueba, o de una ejecución fallida o interrumpida, el estado debe ser `delete_all`: eliminar todos los recursos creados por fase 2, facturables o no, incluidos Cloud Run, Cloud SQL, secretos y versiones, artefactos/imágenes, almacenamiento, red, identidades y dependencias auxiliares. La destrucción usa proyecto y allowlist exhaustiva de identificadores exactos, confirmación inequívoca y protección de recursos ajenos. No se conservan recursos para reutilización ni se sustituyen por apagado/encendido reversible; un uso posterior puede recrearlos. Solo queda evidencia sintética local.
+
+**Estado real de la entrada**: los artefactos actuales de fase 1 describen el producto local y su puerta, pero el árbol comprobado de este checkout aún no contiene Streamlit ni Docker Compose; por lo tanto, no demuestra que ambos componentes ya existan ni que la aceptación local se haya alcanzado. Esta es una precondición bloqueante, no una autorización para implementar esas capacidades en fase 2.
 
 ## Contexto técnico
 
-- **Lenguaje/versión**: Python `>=3.11` según `pyproject.toml`; el entorno virtual existente ejecuta Python 3.12.6. La ficha del curso pide Python 3.12. La versión mínima de despliegue no queda aprobada todavía (ver puerta D-06).
-- **Dependencias principales**: FastAPI, Pydantic, `google-genai`, clientes Google Cloud Storage/Secret Manager; pytest y HTTPX como extras de prueba. No están declarados Streamlit, Ollama, controlador PostgreSQL ni pgvector.
-- **Almacenamiento**: la API actual no persiste casos; RAG retorna una lista vacía. La spec 002 requiere PostgreSQL/pgvector local y Cloud SQL/pgvector en GCP, pero el alcance de datos persistidos, esquema, retención y uso del índice debe aprobarse antes de diseñar tablas/migraciones.
-- **Pruebas**: pytest con dobles/centinelas locales; en el entorno virtual, la suite pasó con `PYTHONPATH=src` (20 passed, 6 warnings). La invocación con Python global no recolectó pruebas porque no tiene pytest; sin `PYTHONPATH=src`, la colección en el entorno virtual tampoco encuentra `pqrs_local`. No se ejecutaron pruebas cloud ni de contenedor.
-- **Plataforma destino**: Cloud Run para FastAPI y Streamlit; topología de servicios, autenticación de interfaz/API, conectividad privada con Cloud SQL, región y escalado siguen pendientes. Cloud Run exige que el contenedor de entrada escuche en `0.0.0.0` en el puerto indicado por `PORT` [1].
-- **Tipo de proyecto**: API web Python existente; la interfaz web y el almacenamiento relacional son capacidades objetivo aún no presentes.
-- **Metas de rendimiento**: no hay SLO de latencia, concurrencia ni disponibilidad aprobado. No se fijan valores de capacidad ni escalado en este plan.
-- **Restricciones**: no cambiar reglas ni formatos de negocio por el despliegue; no enviar datos personales a RAG/logs; mantener citas verificables, revisión humana y `aprobado_por` asociado al texto final exacto; sin secretos en repositorio, imagen, salida o logs; sin despliegue ni comandos de nube en esta fase.
+- **Lenguaje/versión**: Python `>=3.11` según `pyproject.toml`; versión mínima e imagen de despliegue deben ser compatibles con el paquete aceptado.
+- **Dependencias y perfiles fijados por alcance**: fase 1: FastAPI, Streamlit, Ollama y PostgreSQL + pgvector local mediante Docker Compose. Fase 2: los mismos FastAPI/Streamlit y contratos; Vertex AI con Gemini y `text-multilingual-embedding-002`, Cloud SQL PostgreSQL + pgvector y Secret Manager, con Cloud Run como destino.
+- **Almacenamiento**: PostgreSQL local puede alojar casos mínimos de fase 1 bajo sus políticas aprobadas y pgvector aloja solo conocimiento aprobado. En GCP, Cloud SQL se limita a fuentes RAG aprobadas y datos sintéticos efímeros de prueba; no se autoriza persistencia de casos personales de PQRS.
+- **Pruebas**: suite de contrato, unidad, integración local y evaluación de fase 1; para habilitar despliegue debe adjuntarse evidencia versionada que pase íntegramente la puerta anterior. Después se comparará el mismo corpus sintético local/GCP. Las pruebas cloud no establecen aceptación inicial.
+- **Plataforma**: Docker Compose local en fase 1; Cloud Run para ambos componentes existentes en fase 2; Cloud SQL y Secret Manager son recursos temporales de esta fase.
+- **Tipo de proyecto**: aplicación web FastAPI + Streamlit con adaptadores configurables, base relacional/vectorial y operación temporal.
+- **Metas de rendimiento**: no hay SLO aprobado. La equivalencia de negocio y seguridad es obligatoria; métricas de capacidad/latencia no se inventan en este plan.
+- **Restricciones**: no cambiar reglas, contratos ni controles; no enviar datos personales de PQRS a RAG, logs o evidencia; no incluir secretos en Git, imágenes, salidas ni informes; no operar GCP sin autorización; borrar todos los recursos de fase 2 después de cada uso.
 
 ## Comprobación constitucional
 
 ### Antes de investigación — puerta de diseño
 
-| Principio/puerta | Estado | Evidencia y control de diseño |
+| Principio | Resultado | Control requerido |
 |---|---|---|
-| I. Spec acordada y trazable | **Condicional; bloquea implementación** | La spec 002 tiene FR-001–FR-012 y criterios medibles, pero indica `Draft`. Se puede diseñar para revisión; la aprobación explícita de la spec y de las decisiones bloqueantes precede a las tareas de implementación. |
-| II. La IA propone; la persona decide | **Pasa en diseño, sujeto a verificación** | Se conserva la revisión y no se agrega envío autónomo. El repositorio solo tiene un validador utilitario de `aprobado_por`/digest, no un flujo real de envío ni interfaz de aprobación. |
-| III. Diseño para el fallo | **Condicional** | La spec exige estado observable y abstención. La ruta `/salud` actual devuelve valores estáticos (`api: ready`, RAG/Vertex no configurados); faltan pruebas de readiness de PostgreSQL, Vertex, secretos y componentes UI en la arquitectura objetivo. |
-| IV. Aprobación registrada antes de liberar | **Pasa por limitación de alcance; no hay liberación implementada** | Existe `validate_release_approval`, pero ninguna ruta libera mensajes. Toda liberación futura deberá validar aprobador válido y digest del texto final inmediatamente antes de enviar; no se define aquí un endpoint de envío. |
-| V. Fuente verificable en cada borrador | **Pasa como invariante; integración no demostrada** | El servicio actual no genera borradores fundamentados; el RAG es un stub sin fuentes. Se conserva `sin fundamento` y revisión/bloqueo cuando no exista fuente aprobada verificable. |
-| VI. Datos personales fuera de RAG y logs | **Condicional; puerta bloqueante para Vertex y persistencia** | El plan 001 limita el payload cloud a taxonomía controlada y fuentes aprobadas, y la Constitución prohíbe PQRS personales en integraciones/logs. Vertex en la spec 002 no puede recibir texto personal bajo el diseño actual. No se autoriza persistencia de casos hasta aprobar finalidad, acceso, retención, borrado y backups. |
+| I. Fundamentado o nada | **Pasa en diseño** | Solo fuentes actuales, aprobadas y verificables sustentan borradores; cita inválida/ausente produce exactamente `sin fundamento`, revisión humana y bloqueo de liberación. |
+| II. Curaduría antes que código | **Pasa en diseño** | El RAG local o cloud contiene únicamente conocimiento aprobado y vigente; PQRS, PII y borradores no se indexan. |
+| III. Local primero, nube igual | **Pasa en diseño; gate local pendiente** | FastAPI y Streamlit deben existir y pasar localmente antes de fase 2. GCP sustituye configuración/adaptadores, no lógica, contratos ni comportamiento. |
+| IV. Evaluación antes de desplegar | **Pasa en diseño; precondición bloqueante** | Evidencia local, para la versión exacta: ≥40 sintéticos, ≥85 %, citas válidas, cero borradores no respaldados liberados y pruebas aprobadas de privacidad/aprobación. Sin evidencia completa no se inicia despliegue ni se crean recursos. |
+| V. Persona en el circuito | **Pasa en diseño** | Se conserva la revisión humana; toda liberación que exista en el producto exige `aprobado_por` válido asociado al texto final exacto. No se crea un canal para eludirlo. |
+| VI. Privacidad y seguridad | **Pasa en diseño** | Sin PII de casos en RAG, logs de texto, artefactos o evidencia; pruebas sintéticas; secretos solo desde gestión protegida; fallos seguros. Cloud SQL no almacena casos personales. |
+| VII. Costo cero en reposo | **Pasa en diseño** | Política obligatoria `delete_all`, incluso ante fallo/terminación; lista exacta y confirmada; ningún recurso de fase 2 se conserva y ningún recurso ajeno se toca. |
 
-No se identifica una excepción constitucional aprobada. Las decisiones pendientes no autorizan debilitar privacidad, fundamento ni aprobación.
+**Resultado previo**: no hay excepción ni conflicto de política en el diseño. La aceptación local y autorización cloud aún no están demostradas y son gates de ejecución, no motivos para suavizar los siete principios.
 
-## Diseño y decisiones sujetas a aprobación
+## Enfoque y decisiones de arquitectura
 
-1. **Perfiles y proveedores — D-01/D-02**: mantener `RAG_PERFIL=local|gcp` como selector explícito y rechazar ausente/desconocido, sin fallback silencioso. El objetivo asigna Ollama al perfil local y Vertex/Gemini al cloud. Sin embargo, la fase 001 eligió Vertex para generación y `text-embedding-004`, el código clasifica mediante reglas locales, y no existe Ollama ni selector en este checkout. Además, el plan 001 prohíbe enviar texto/PII del caso a Vertex. Antes de implementar debe aprobarse qué operación ejecuta cada proveedor y qué campos, si alguno, pueden salir del proceso. Supuesto seguro: Ollama local puede procesar solo tras revisar su límite de red/logs; Vertex recibe únicamente datos no personales controlados y fuentes aprobadas, nunca el texto PQRS/PII/resumen/borrador. Si la historia exige clasificar texto personal en Vertex, detenerse: no es compatible con la Constitución vigente.
-2. **Datos y persistencia — D-03**: PostgreSQL/pgvector es un destino requerido, pero hoy no hay base ni persistencia en la API; el plan 001 propuso procesamiento efímero y GCS para artefactos de conocimiento. No está decidido si Cloud SQL guardará solo conocimiento/vectorizaciones aprobadas o también registros de casos. No se crean tablas de casos ni migraciones hasta que se aprueben propósito, campos mínimos, control de acceso, retención, eliminación, backups/restauración y separación física/lógica del RAG. Supuesto seguro: ningún caso con datos personales persiste; índice y chunks contienen solo fuentes aprobadas. La tabla oficial de extensiones de Cloud SQL advierte que solo se pueden instalar extensiones soportadas y que su instalación requiere privilegios adecuados [2]; la versión exacta de PostgreSQL/pgvector debe verificarse antes de diseñar el esquema.
-3. **Interfaz y topología Cloud Run — D-04**: Streamlit no está en el árbol de código ni en las dependencias; FastAPI ya tiene tres rutas documentadas por el contrato de fase 001. La spec requiere que ambos sean accesibles y saludables, pero no decide entre uno o varios servicios Cloud Run ni cómo se enrutan/autentican las llamadas. Opción de evaluación (no decisión): servicios separados para independencia de proceso y salud, frente a un único contenedor con proxy/arranque coordinado. Requiere aprobar topología, autenticación/autorización, exposición pública/privada, URL/API, checks de salud y estrategia de apagado. Cualquier servicio debe respetar el contrato real y `PORT` [1].
-4. **Contrato API y aprobación — D-05**: usar `specs/001-clasificar-y-redactar-local/contracts/openapi.yaml` como baseline de `/clasificar`, `/borrador` y `/salud`; el código implementa esas rutas en `api/routes.py`. La spec 001 no define liberación y no existe `/enviar`. Antes de integrar Streamlit, revisar esquemas/estados de salud y confirmar el punto de aprobación; no añadir endpoint de liberación ni cambiar comportamiento de negocio implícitamente. Si la topología introduce una interfaz externa nueva, actualizar un contrato versionado tras la decisión de arquitectura.
-5. **Modelo de embeddings e índice — D-06**: `.env.example`, `config.py` y el plan 001 usan `text-embedding-004`; el requisito 002 pide `text-multilingual-embedding-002`. La documentación oficial actual indica 768 dimensiones máximas para `text-multilingual-embedding-002` y fecha de retiro no anterior al 2027-04-01 [3][4]. No se debe mezclar un índice de un modelo con consultas de otro aunque la dimensión coincida. La persona responsable debe aprobar el uso temporal con un plan de migración/reindexado antes del retiro, o autorizar un modelo sustituto; hasta entonces, modelo y formato de índice quedan bloqueados. No inferir el modelo Gemini generativo a partir del modelo de embeddings.
-6. **Python y dependencias — D-07**: `pyproject.toml` declara `>=3.11`, la ficha pide 3.12 y el venv observado es Python 3.12.6. Aprobar mínimo y matriz de prueba antes del Dockerfile; verificar versiones compatibles de FastAPI, Streamlit, SDK y driver PostgreSQL. Este plan no cambia manifests ni selecciona una imagen base.
-7. **Identidad, secretos y permisos — D-08**: Secret Manager e identidad autorizada son requisitos de destino; el código actual solo lee el nombre/referencia de secreto y no solicita un valor a Secret Manager. Debe decidirse qué secretos existen, quién los provisiona, alcance IAM por secreto, identidad runtime, rotación y mecanismo de consumo. No se selecciona una cuenta, rol, proyecto, método de auth a Cloud SQL ni valor secreto. La guía oficial aconseja mínimo privilegio y acceso mediante ADC/clientes, y desaconseja propagar secretos por archivos o variables de entorno salvo integración autorizada [5].
-8. **Operación, proyecto y costos — D-09**: no hay proyecto/ID, región, recursos, presupuesto, cuotas, escalado ni definición de “apagar” aprobados. Definir explícitamente alcance de despliegue/apagado/arranque, recursos efímeros y persistentes, espera de operaciones activas, readiness y reversión. Cualquier automatización futura deberá ser idempotente y nunca borrar Cloud SQL, secretos o configuración persistente al apagar. No se recomienda ejecutar `gcloud` ni crear infraestructura en esta fase.
-9. **Identidad de aprobación — D-10**: `aprobado_por` debe identificar de forma inequívoca a una persona autorizada y permanecer asociado al digest del texto final exacto. La Constitución define el control, pero el contrato actual no define el mecanismo para verificar la autorización de esa identidad. Acordar quién puede aprobar, cómo se acredita esa identidad y cómo se registra la aprobación antes de añadir cualquier flujo de liberación. Este plan no agrega ni autoriza un endpoint de envío.
+1. **Mismo producto, dos perfiles**: la versión aceptada de FastAPI y Streamlit se empaqueta sin reimplementar la UI o negocio. Streamlit consume FastAPI por HTTP; solo configuración y adaptadores seleccionan proveedores/almacenamiento.
+2. **Contrato estable**: [`specs/001-clasificar-y-redactar-local/contracts/openapi.yaml`](../001-clasificar-y-redactar-local/contracts/openapi.yaml) es el baseline de negocio. No se agregan rutas ni formatos incompatibles en fase 2. Si el producto local aprobado cambia antes de la integración, se usa su versión actualizada y aprobada como baseline.
+3. **Proveedores definidos**: local usa Ollama; GCP usa Gemini sobre Vertex AI y `text-multilingual-embedding-002`. Un fallo de configuración o proveedor es observable y seguro, nunca un fallback de perfil que altere comportamiento.
+4. **Datos acotados**: la base GCP puede alojar únicamente fuentes aprobadas para RAG y datos sintéticos efímeros requeridos para verificar el mismo comportamiento. No se envían ni persisten casos reales, PII, resúmenes o borradores de casos.
+5. **Evaluación de paridad**: se reejecuta el conjunto sintético versionado en ambos perfiles. Se comparan contratos, clasificación, citas, `sin fundamento`, revisión y controles de aprobación; ninguna variación puede permitir una acción o liberación que el perfil local bloquearía.
+6. **Operación destruible**: inventariar durante el despliegue cada recurso creado y sus dependencias; limitar `destroy` al proyecto exacto y los identificadores de la allowlist confirmada. Reconciliar inventario antes de destruir; verificar después que no queda recurso de fase 2. Si la allowlist no es exhaustiva o hay ambigüedad, detenerse sin eliminar.
+7. **Evidencia**: conservar localmente resultados sintéticos de aceptación, equivalencia, privacidad, aprobación y verificación de destrucción. Excluir contenido personal, secretos y credenciales.
 
-### Diseño de pruebas previsto (sin ejecución cloud)
+## Decisiones de implementación aún abiertas
 
-- Contratos: conservar endpoints y esquemas de fase 001; añadir pruebas de salud y selección de perfil solo cuando sus estados/configuración estén aprobados.
-- Perfiles: dobles de Ollama/Vertex/embedding y base; mismo corpus sintético, comparación de reglas/estados/citas, no igualdad literal de texto generado.
-- Privacidad: marcadores sintéticos deben faltar en payloads Vertex, RAG, logs, imágenes y almacenamiento no autorizado. Pruebas que detecten intento de enviar texto personal a Vertex deben fallar cerradas.
-- Persistencia: verificar que datos de caso no entren al índice; esquema/retención solo tras D-03. Probar restauración y no pérdida antes de habilitar datos persistentes reales.
-- Aprobación: probar aprobación ausente, inválida, texto final cambiado y fallo del proveedor; ninguno se puede liberar.
-- Operaciones: repetir despliegue/apagado/arranque en un entorno de prueba autorizado dos veces y comprobar convergencia, salud y conservación de datos; no forma parte de esta planificación ni se ejecuta ahora.
-- Contenedor/UI: comprobar build reproducible y health/readiness de ambos componentes cuando Streamlit y Dockerfile existan. El repositorio no contiene estos artefactos ni el CLI Docker disponible en PATH.
+Estas decisiones no cambian los proveedores, el producto, los umbrales, el contrato, la privacidad ni `delete_all` ya fijados:
+
+- **Gate de entrada y versionado**: confirmar el identificador de versión/artefactos aceptados de FastAPI y Streamlit y adjuntar la evidencia local íntegra correspondiente. Hasta que ambas cosas existan y pasen, fase 2 no avanza.
+- **Topología Cloud Run**: decidir uno o dos servicios para FastAPI/Streamlit, URL/ruta de comunicación, autenticación, exposición de red, health/readiness y forma de contener/arrancar cada artefacto existente. No puede cambiar su relación HTTP ni crear una UI nueva.
+- **Empaquetado y compatibilidad**: fijar versión de Python, imagen base, dependencias, proceso de arranque y método de build reproducible para los artefactos locales aceptados.
+- **Configuración operacional**: proyecto y región autorizados, tamaños/cuotas, parámetros no secretos y criterios de salud. Esos valores se fijan en una autorización posterior; no se escriben aquí ni se presume un proyecto.
+- **Identidades y secretos**: inventario de referencias (no valores), identidad runtime, mínimo privilegio, lectura/rotación y permisos de Secret Manager.
+- **Cloud SQL e índice**: versión de PostgreSQL/pgvector, esquema del corpus aprobado, carga/borrado de datos sintéticos y reconstrucción/versionado del índice para el embedding cloud escogido. No habilitar almacenamiento de casos personales.
+- **Allowlist y destrucción**: formato del inventario y de la confirmación inequívoca, captura de dependencias transitivas y método de demostrar que ningún recurso ajeno fue cambiado. Debe resolverse antes de cualquier operación real; si no es inequívoco, no se despliega.
+- **Comparación de generación**: definir métricas/tolerancias para comparar salidas no deterministas sin relajar citas, fundamento, revisión, contratos ni bloqueos.
+- **SLO**: acordar latencia/concurrencia solo si se requiere, sin alterar los gates funcionales.
+
+El backlog `tasks.md` fue reconciliado con la spec y la Constitución VII: exige autorización explícita, despliegue, verificación, destrucción total y verificación de destrucción. Sus casillas siguen pendientes porque describen trabajo por ejecutar; su existencia no demuestra implementación ni aceptación local. La checklist de calidad de especificación tampoco equivale a autorización para operar GCP.
 
 ## Estructura del proyecto
 
-### Documentación de esta característica
+### Artefactos de fase 2 presentes
 
 ```text
 specs/002-despliegue-gcp/
 ├── checklists/
-│   └── requirements.md  # Calidad de la spec y gates de readiness
+│   └── requirements.md
 ├── contracts/
-│   └── runtime-and-operations.md # Contrato de perfiles y operaciones; sin cambiar OpenAPI
-├── data-model.md        # Entidades destino; no son esquema implementado
-├── plan.md              # Este archivo
-├── quickstart.md        # Validación local y escenarios futuros sujetos a gates
-├── research.md          # Hallazgos, decisiones y referencias de fase 0
-├── spec.md              # Spec existente en Draft
-└── tasks.md             # Trabajo futuro, condicionado a decisiones/aprobaciones
+│   └── runtime-and-operations.md
+├── data-model.md
+├── plan.md
+├── quickstart.md
+├── research.md
+├── spec.md
+└── tasks.md
 ```
 
-`contracts/runtime-and-operations.md` registra los límites de ejecución y operación solicitados para esta fase sin versionar una API nueva ni modificar el OpenAPI existente. El contrato HTTP de negocio de fase 001 sigue en `specs/001-clasificar-y-redactar-local/contracts/openapi.yaml`; no se agrega endpoint de liberación. `tasks.md` organiza trabajo futuro, pero no aprueba D-01–D-10 ni la spec.
-
-### Código existente (verificado)
+### Baseline de fase 1 y árbol de aplicación comprobado
 
 ```text
+specs/001-clasificar-y-redactar-local/
+├── checklists/requirements.md
+├── contracts/openapi.yaml
+├── data-model.md
+├── plan.md
+├── quickstart.md
+├── research.md
+├── spec.md
+└── tasks.md
+
 src/pqrs_local/
-├── adapters/       # Protocolos/stubs para GCS, credenciales y Vertex
-├── api/routes.py   # /clasificar, /borrador, /salud
-├── config.py       # configuración no secreta; sin RAG_PERFIL
-├── domain/models.py
-├── services/       # clasificación por reglas, borrador/RAG stub, aprobación
+├── adapters/                 # adaptadores heredados/stubs en el checkout actual
+├── api/                      # rutas FastAPI existentes
+├── domain/                   # modelos y enums
+├── observability/
+├── services/                 # clasificación, borrador, RAG y aprobación
+├── config.py
 └── main.py
+
 tests/
 ├── contract/
-├── unit/
+├── evaluation/
+│   └── fixtures/
 ├── integration/
-└── evaluation/fixtures/
+└── unit/
+
+knowledge/
+insumos/
+docs/
 ```
 
-No aparece en el árbol actual `streamlit_app.py`, carpeta UI, Dockerfile, Compose, `infra/`, scripts de despliegue, esquema/migración SQL ni configuración de Ollama/PostgreSQL. La arquitectura futura no se atribuye como estructura ya existente.
+También existen `.specify/memory/constitution.md`, `.specify/templates/`, `PROMPT_SPEC.md`, `README.md`, `ficha-tecnica.md`, `pyproject.toml` y `requirements.txt`. En el checkout actual no aparecen `streamlit_app.py`, configuración de Docker Compose, Dockerfile, adaptadores funcionales de Ollama/PostgreSQL/pgvector ni infraestructura GCP. Esos componentes locales deben ser completados y aceptados en fase 1 antes de que fase 2 pueda integrarlos; no se atribuyen aquí como existentes.
 
-**Decisión de estructura**: conservar el paquete `src/pqrs_local` y sus rutas como base; escoger el empaquetado/despliegue de FastAPI y Streamlit después de D-04. Separar explícitamente el almacenamiento de conocimiento aprobado de cualquier dato de caso, condicionado a D-03.
+**Decisión de estructura**: conservar la aplicación y el OpenAPI aceptados de fase 1 como entrada inmutable de negocio; incorporar configuración/adaptadores de destino según las decisiones de implementación aprobadas. Los nuevos elementos de infraestructura, empaquetado y automatización no se declaran como presentes hasta ser diseñados posteriormente.
 
 ## Trazabilidad de requisitos
 
-| Requisito | Enfoque de diseño | Evidencia/puerta |
+| Requisito | Diseño | Evidencia/gate |
 |---|---|---|
-| FR-001–FR-002 | FastAPI y Streamlit en Cloud Run; readiness diferenciada y artefacto mínimo. | Streamlit, Dockerfile y health de ambos faltan; D-04/07 bloquean implementación. |
-| FR-003–FR-005 | Selector de perfil explícito; proveedor/configuración separados de reglas de negocio. | Local Ollama no existe y fase 001/actual usan diseño distinto; privacidad Vertex y equivalencia sujetos a D-01/02/06. |
-| FR-004, FR-007 | PostgreSQL + pgvector local/Cloud SQL; conocimiento aprobado separado de caso/PII. | Persistencia contradictoria con fase 001; D-03 requiere aprobación de datos y retención. |
-| FR-006 | Referencias a Secret Manager con identidad mínima; nunca valores en archivos, imagen o logs. | Adaptador actual no lee secretos; D-08 define mecanismo/identidad tras aprobación. |
-| FR-008 | Conservar el bloqueo con `aprobado_por` asociado al digest final inmediatamente antes de cualquier envío. | El validador existe; no hay ruta de envío; no se agrega una. |
-| FR-009–FR-010 | Operaciones repetibles con apagado no destructivo y encendido con readiness. | No hay scripts; D-09 bloquea selección de recursos/semántica. |
-| FR-011–FR-012 | Estados seguros, pruebas de fallos, privacidad y equivalencia con datos sintéticos. | Las pruebas locales existentes no cubren GCP ni los componentes ausentes; ejecución cloud requiere autorización futura. |
-
-## Complejidad
-
-No se solicita excepción a la Constitución. La separación propuesta entre API/UI, perfiles, datos de conocimiento y casos responde a límites de privacidad y despliegue, pero la topología y persistencia no se aprueban por este documento. No se justifica añadir recursos administrados no requeridos ni fijar costos, escalado o región sin información aprobada.
+| FR-001, FR-006 | Desplegar ambos artefactos locales ya aceptados; Streamlit llama a FastAPI por HTTP. | Versiones y pruebas de aceptación local de los dos componentes. |
+| FR-002, FR-003 | Puerta local bloqueante antes de cualquier creación GCP. | ≥40 sintéticos, ≥85 %, citas válidas, cero no respaldados liberados, privacidad/aprobación aprobadas. |
+| FR-004, FR-005, FR-011 | Cambiar solo configuración/adaptadores y verificar equivalencia con mismos casos. | Contratos y comportamientos funcionales iguales; cualquier desviación bloquea aceptación. |
+| FR-007, FR-008 | Solo conocimiento aprobado en RAG; Cloud SQL sin casos personales; pruebas sintéticas. | Verificación de curaduría, privacidad, artefactos y logs. |
+| FR-009, FR-010 | Secreto administrado, identidad de mínimo privilegio y aprobación humana exacta. | Pruebas sin secretos expuestos y bloqueos ante aprobación ausente/alterada. |
+| FR-012 | Autorización cloud separada del plan y de la aceptación local. | Sin autorización vigente no se opera ni se crean recursos. |
+| FR-013–FR-016 | Desplegar-verificar-destruir-verificar; `delete_all` con allowlist exacta. | Cero recursos de fase 2 tras cada uso; solo evidencia sintética local. |
 
 ## Re-evaluación constitucional después del diseño — puerta de salida
 
-| Principio | Resultado | Comprobación de diseño |
+| Principio | Resultado | Verificación de diseño |
 |---|---|---|
-| I. Trazabilidad | **Condicional / bloquea implementación** | El plan enlaza FR-001–FR-012, pero la spec sigue `Draft` y D-01–D-10 no tienen aprobación registrada. |
-| II. Decisión humana | **Pasa en diseño** | No se agrega automatización de decisiones ni ruta de envío; la integración futura debe conservar revisión humana. |
-| III. Fallo seguro | **Condicional** | Se define abstención/health, pero debe probarse con los componentes y topología aprobados. |
-| IV. `aprobado_por` exacto | **Pasa solo sin liberación** | El helper de validación no constituye un canal de envío; no se permitirá liberar hasta integrar y probar validación inmediata del digest. |
-| V. Fuentes verificables | **Pasa como invariante** | Solo conocimiento aprobado y citas verificables; `sin fundamento` y bloqueo si no hay fuente. El RAG actual aún no implementa recuperación real. |
-| VI. Privacidad | **Condicional / bloquea Vertex y persistencia** | Supuesto conservador excluye texto/PII de PQRS de Vertex/RAG/logs. Cloud SQL para datos de casos y cualquier transferencia requieren decisión previa; no son autorizaciones implícitas. |
+| I. Fundamentado o nada | **Pasa** | Citas verificables de fuentes aprobadas; `sin fundamento` y revisión bloquean liberación no sustentada. |
+| II. Curaduría antes que código | **Pasa** | RAG solo de fuentes aprobadas/vigentes; casos y PII excluidos. |
+| III. Local primero, nube igual | **Pasa en política; aceptación pendiente** | Ambos componentes deben pasar primero en local; integración cloud no reimplementa negocio ni contratos. |
+| IV. Evaluación antes de desplegar | **Pasa como gate; evidencia pendiente** | Los cinco requisitos de aceptación local son obligatorios y no sustituibles por resultados GCP. |
+| V. Persona en el circuito | **Pasa** | Se mantiene la aprobación del texto final exacto; no se agrega ruta de omisión. |
+| VI. Privacidad y seguridad | **Pasa** | Solo datos sintéticos para verificación cloud; sin PII en RAG/logs/evidencia ni secretos expuestos; fallos cerrados. |
+| VII. Costo cero en reposo | **Pasa** | Destrucción exhaustiva e idempotente tras todo uso, confirmación/allowlist exactas y protección de recursos ajenos. |
 
-**Resultado**: el diseño queda listo para revisión, no para implementación. Las puertas D-01–D-10, la aprobación de spec y la verificación de políticas de datos son prerequisitos. Las tareas registran estas dependencias explícitamente; ninguna casilla marcada ni checklist de calidad equivale a aprobación de la persona responsable.
+**Resultado**: el diseño respeta los siete principios y no solicita excepciones. El diseño no autoriza implementación o acceso cloud. La puerta local, decisiones operativas anteriores y autorización separada son obligatorias antes de operar; la allowlist y `delete_all` son condiciones no negociables.

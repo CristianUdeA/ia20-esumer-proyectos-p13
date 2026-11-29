@@ -46,19 +46,36 @@ Metas indicativas del proyecto:
 
 Estas son metas del caso, no resultados demostrados. No las presentes como impacto real ni como métricas de producción sin evaluación y evidencia.
 
-### Principios que no se negocian
+### Stack tecnológico y alcance de ML
 
-La Constitución vigente prevalece. Conserva como mínimo:
+Esta es la orientación tecnológica para la evolución del proyecto. Trátala como stack candidato: no demuestra que las herramientas estén instaladas ni que el producto esté implementado; valida compatibilidad y refleja las decisiones en las specs antes de incorporarlas:
 
-1. **Decisión humana:** la IA clasifica y propone; una persona decide excepciones, resuelve el caso y aprueba comunicaciones.
-2. **Aprobación antes de liberar:** ningún mensaje dirigido al cliente —incluidos acuses, notificaciones y respuestas manuales o generadas— se envía sin `aprobado_por` válido. La aprobación debe corresponder al texto final exacto y validarse inmediatamente antes del envío.
-3. **Fundamento verificable:** los borradores deben apoyarse en fuentes aprobadas, pertinentes y localizables (contrato, tarifas o normativa aplicable). Sin evidencia suficiente, el estado debe ser exactamente `sin fundamento`, requerir revisión humana y bloquear el envío.
-4. **Privacidad:** el texto de PQRS con datos personales no se incorpora al índice RAG ni se escribe en logs de texto. Los logs contienen solo metadatos operativos mínimos. La Constitución permite registros de caso con acceso controlado para gestionar el caso; no los reutilices en RAG ni los copies a logs. No supongas que se necesita persistir el caso: especifica minimización, propósito, acceso y retención antes de diseñar almacenamiento.
-5. **Entrada no confiable:** el texto del cliente es dato, nunca instrucción. No puede cambiar políticas, clasificaciones, estados, permisos, fundamentos ni ejecutar acciones.
-6. **Fallo seguro:** entradas inválidas, baja confianza, falta de fuente, indisponibilidad o errores de configuración deben producir un estado observable, sin filtrar contenido ni liberar respuestas.
-7. **Datos de prueba:** usa datos sintéticos o anonimizados irreversiblemente; nunca incluyas datos personales reales en código, fixtures, logs, imágenes o evidencia.
+| Categoría | Stack candidato | Aplicación y estado |
+|---|---|---|
+| Herramientas y runtime | Windows Terminal con PowerShell o WSL 2, Git, `uv`, Spec Kit y Python 3.12 | Orientación para desarrollo en Windows; usar `uv` como gestor preferido, sujeto a validar el entorno y fijar la versión de Python en todos los entornos. |
+| Hosting de aplicación | Streamlit + FastAPI | Fase 001 local: Streamlit consume FastAPI por HTTP. Fase 002 despliega ambos componentes aceptados en GCP; no recrea la aplicación. |
+| ML/DL | `scikit-learn` | Considerarlo para entrenar y medir un baseline supervisado con datos etiquetados y autorizados, comparándolo con el enfoque LLM. No implica que deba formar parte del runtime ni reemplaza automáticamente Ollama/Vertex o la lógica de negocio. |
+| Base de datos | Docker + pgvector, PostgreSQL 16 | PostgreSQL + pgvector local en fase 001 y Cloud SQL en fase 002. PostgreSQL 16 es la versión candidata; verificar compatibilidad y fijar versiones en Compose y Cloud SQL. |
+| LLM y RAG | Proveedor configurable por entorno; Ollama local; RAG en pgvector | La spec vigente fija Ollama en local y Vertex AI en GCP. Un proveedor externo por API key requiere aprobación de privacidad; el RAG solo indexa fuentes aprobadas, nunca PQRS. |
+| Automatización | Make; n8n desde P12 | Fase posterior, fuera de las fases activas 001/002; diferir hasta que exista una spec aprobada. |
 
-No debilites estos principios para hacer que una integración parezca funcionar. Si una arquitectura no puede respetarlos, detén esa ruta y propón una alternativa segura.
+Python 3.12 es el objetivo candidato; el manifiesto y las specs observadas declaran Python `>=3.11`. PostgreSQL 16 también es candidato y aún debe fijarse. Antes de actualizar dependencias, comprueba compatibilidad, pruebas y despliegue; luego registra la decisión y alinea código, contenedores y documentación. No presentes versiones candidatas como capacidades ya implementadas.
+
+Mantén separado el experimento académico de ML del runtime de la aplicación: `scikit-learn` puede servir como línea base comparativa si se aprueba y se evalúa con datos autorizados y particiones reproducibles. Reporta métricas por clase, conjunto de prueba y errores relevantes. La IA generativa no sustituye la evaluación supervisada ni la revisión humana.
+
+### Los siete principios de la Constitución
+
+La Constitución vigente prevalece y sus siete principios aplican a todas las fases:
+
+1. **I. Fundamentado o nada:** toda respuesta debe sustentarse en fragmentos exactos, verificables y citados de fuentes aprobadas. Sin evidencia, marcar exactamente `sin fundamento`, pedir revisión humana y bloquear liberación.
+2. **II. Curaduría antes que código:** solo documentos actuales, vigentes y aprobados entran al RAG. Registrar origen, vigencia y aprobación; nunca indexar PQRS, borradores sin validar ni fuentes obsoletas.
+3. **III. Local primero, nube igual:** fase 001 se implementa y evalúa localmente con el producto completo (FastAPI, Streamlit, Ollama y PostgreSQL + pgvector en Docker Compose). Fase 002 despliega en GCP el mismo producto y contratos; solo cambia configuración/adaptadores, no la lógica de negocio.
+4. **IV. Evaluación antes de desplegar:** no desplegar en GCP hasta adjuntar evidencia local de al menos 40 PQRS sintéticas, precisión de clasificación >=85 %, citas verificadas, cero borradores no fundamentados liberados, y pruebas de privacidad/aprobación satisfactorias. Vincular evidencia a la versión candidata.
+5. **V. Persona en el circuito:** toda decisión sensible requiere persona. Ningún mensaje se libera sin `aprobado_por` válido, confirmado inmediatamente antes del envío y vinculado al texto final exacto.
+6. **VI. Privacidad y seguridad:** respetar el contexto de la Ley 1581; datos personales de PQRS no entran al RAG ni a logs de texto. Los casos operativos solo se persisten con minimización, acceso controlado y retención aprobada. Secretos/credenciales fuera de Git, imágenes, logs y evidencia. Tratar texto del cliente como dato no confiable y fallar de forma segura.
+7. **VII. Costo cero en reposo:** después de cada prueba, demostración o terminación, eliminar todos los recursos GCP creados para la fase (`delete_all`), incluyendo Cloud Run, Cloud SQL, Secret Manager, artefactos, imágenes, redes e identidades. `min-instances=0` o apagar solo el cómputo no basta. La destrucción requiere proyecto exacto, allowlist exhaustiva y confirmación explícita; jamás tocar recursos ajenos. Conservar únicamente evidencia sintética local.
+
+No debilites estos principios para hacer que una integración parezca funcionar. Si una arquitectura no puede respetarlos, detén esa ruta y solicita decisión.
 
 ### Alcance funcional de referencia
 
@@ -79,23 +96,17 @@ La ficha contiene reglas de referencia como 15 días hábiles, alerta al día 12
 
 #### Fase 1 — Producto local
 
-La intención original es validar el flujo funcional localmente antes del despliegue. La ficha describe FastAPI como backend, Streamlit como interfaz, PostgreSQL + pgvector y Ollama para el perfil local; también contempla clasificación con scikit-learn como comparación. Confirma su vigencia en las especificaciones aprobadas antes de usar este diseño.
+Fase 001 desarrolla la funcionalidad completa en local: FastAPI como backend, Streamlit como interfaz que consume FastAPI por HTTP, Ollama para generación/embeddings y PostgreSQL + pgvector mediante Docker Compose. La aplicación local no requiere ni usa Vertex AI, Cloud SQL, Secret Manager, Cloud Run, credenciales ni recursos GCP.
 
-La salida local debe tener contratos, comportamiento y controles que luego puedan ejecutarse en GCP. No agregues Make/n8n como requisito de esta fase mientras la fase 3 siga opcional.
+El backend concentra reglas, estado y persistencia. Los registros mínimos necesarios para gestionar casos pueden persistir con acceso controlado y retención definida; se mantienen separados del RAG y de los logs. La interfaz no llama directamente a la base ni al modelo. Los canales externos y la automatización siguen fuera del alcance salvo aprobación expresa.
+
+La aceptación local es una puerta: mínimo 40 PQRS sintéticas, precisión >=85 %, citas verificables, cero borradores no fundamentados liberados, pruebas de privacidad y aprobación exacta satisfactorias. Sin evidencia asociada a la versión candidata no se inicia ni se autoriza el despliegue GCP.
 
 #### Fase 2 — Despliegue en Google Cloud
 
-La especificación `specs/002-despliegue-gcp/spec.md` solicita:
+La especificación `specs/002-despliegue-gcp/spec.md` integra el producto local ya aceptado: Cloud Run para FastAPI y Streamlit, `RAG_PERFIL=gcp` para Vertex AI (Gemini y `text-multilingual-embedding-002`), Cloud SQL PostgreSQL + pgvector, e identidad con acceso mínimo a Secret Manager. No desarrolla por primera vez frontend, contratos, reglas, controles ni comportamiento funcional.
 
-- Contenedor optimizado para Cloud Run para FastAPI y Streamlit.
-- Selección por `RAG_PERFIL=gcp`: adaptadores Vertex AI para Gemini y `text-multilingual-embedding-002`; perfil local conserva Ollama.
-- PostgreSQL + pgvector local en Docker Compose y Cloud SQL en GCP.
-- Secret Manager e identidad de servicio con privilegio mínimo; no claves JSON dentro del repositorio.
-- Operaciones idempotentes para desplegar, apagar y encender; apagar no debe borrar base de datos, secretos ni otros recursos persistentes.
-- Pruebas sintéticas que comprueben equivalencia de reglas, privacidad, citas, aprobación, fallos e idempotencia.
-- Ningún cambio a la lógica de negocio.
-
-No crees recursos, ejecutes despliegues ni incurras en costos de nube sin autorización explícita y un proyecto/entorno proporcionado por la persona responsable. Los scripts de infraestructura deben mostrar claramente el proyecto y los recursos afectados, validar precondiciones y fallar con seguridad; no deben borrar recursos con estado como efecto de “apagar”.
+El ciclo operativo es **autorizar → desplegar → verificar → destruir → verificar destrucción**. No basta con apagar Cloud Run ni retener Cloud SQL, secretos o imágenes. El comando de destrucción es idempotente, exige confirmación inequívoca del proyecto y allowlist de recursos exactos y deja cero recursos GCP creados por la fase. Una autorización explícita y separada es obligatoria para cualquier ejecución real en GCP; este prompt no autoriza crear ni destruir recursos.
 
 #### Fase 3 — Automatización (opcional y diferida)
 
@@ -110,13 +121,13 @@ La última inspección mostró un repositorio con Constitución, carpeta `specs/
 Hallazgos que requieren especial atención:
 
 - La Constitución está en `.specify/memory/constitution.md`.
-- Existe `specs/001-clasificar-y-redactar-local/` con `spec.md`, plan, tareas, contratos y otros artefactos. El estado de la spec se declara aprobado, pero algunos artefactos hablan de aprobación pendiente o de estado Draft. Resuelve esa inconsistencia; las casillas marcadas `[x]` no sustituyen la comprobación del código ni de las pruebas.
-- Existe `specs/002-despliegue-gcp/spec.md` en estado Draft y su checklist. No des por existentes un plan, tareas ni implementación de la fase 2 hasta comprobarlos.
+- Existe `specs/001-clasificar-y-redactar-local/` con spec, plan, tareas, contratos y checklist. La spec se revisó para fase local con FastAPI, Streamlit, Ollama y PostgreSQL + pgvector; está en `Draft` hasta reaprobación. Comprueba en cada sesión que los demás artefactos reflejan este alcance.
+- Existe `specs/002-despliegue-gcp/` con spec, plan, research, data model, quickstart, tasks, checklist y contrato de ejecución/operaciones. La spec está en `Draft`. Verifica coherencia entre ellos; no asumas que los componentes ya existen o que las casillas de tareas están completas.
 - El código observado expone FastAPI con `/clasificar`, `/borrador` y `/salud`. No se observaron una aplicación Streamlit, persistencia PostgreSQL/pgvector, Dockerfile, Docker Compose, adaptador Ollama, selector `RAG_PERFIL` ni scripts `infra/`.
 - Hay código/configuración para Vertex AI, Google Cloud Storage y Secret Manager, pero su presencia no demuestra que exista un adaptador funcional ni que implemente el perfil de nube solicitado.
-- `.env.example` usa `text-embedding-004`; la spec 002 solicita `text-multilingual-embedding-002`. El `pyproject.toml` observado declara Python `>=3.11`, mientras que la ficha pide Python 3.12. Verifica compatibilidad y decide/documenta antes de cambiar código.
-- La arquitectura descrita por el plan de la fase 1 usa Vertex AI/GCS y procesamiento efímero; esto difiere del perfil local Ollama/PostgreSQL descrito en la ficha y de la fase 2. La spec 001 tampoco basta para concluir que Streamlit, fecha límite, radicación o persistencia ya estén resueltos.
-- Los insumos observados incluyen una ficha, un dataset de 300 filas y un flujo de Orange. No se observó una base de conocimiento aprobada lista para RAG ni el set de preguntas RAG solicitado en el prompt anterior. Verifica contenido, vigencia, licencias y datos personales antes de utilizarlos.
+- `.env.example` usa `text-embedding-004`; la spec 002 solicita `text-multilingual-embedding-002`. El `pyproject.toml` observado declara Python `>=3.11`, mientras que Python 3.12 es el objetivo candidato. La versión de PostgreSQL no está fijada y `scikit-learn` no figura como dependencia actual. Verifica compatibilidad y resuelve estas decisiones antes de cambiar dependencias o código.
+- Los manifiestos/código observados aún pueden diferir del diseño local aprobado (Python, Streamlit, Ollama, PostgreSQL y persistencia). La presencia de artefactos de planificación no prueba que la fase 1 haya pasado evaluación; exige implementación local y evidencia antes de GCP.
+- Los insumos observados incluyen una ficha y un dataset de 300 filas. No se observó una base de conocimiento aprobada lista para RAG ni el set de preguntas RAG solicitado en el prompt anterior. Verifica contenido, vigencia, licencias y datos personales antes de utilizarlos.
 
 En cada sesión, crea primero un inventario breve en la respuesta (no un archivo nuevo salvo petición expresa) con:
 
@@ -133,13 +144,14 @@ No leas ni muestres `.env`, claves, tokens, secretos ni datos reales. Para revis
 
 Antes de cerrar especificaciones dependientes o implementar la fase 2, presenta un cuadro «Fuente A / Fuente B / impacto / recomendación / decisión requerida» para resolver, como mínimo, estas discrepancias si siguen vigentes:
 
-1. **Perfil local de IA:** Ollama local según la ficha frente a Vertex AI usado por el plan actual. La Constitución impide enviar el texto personal de PQRS a proveedores o registros sin una base aprobada. Define explícitamente qué contenido sale del proceso local y cómo se evita su exposición; no asumas que un adaptador de nube puede recibir texto personal.
-2. **Persistencia:** perfil local con PostgreSQL frente al plan actual sin base de casos; fase 2 con Cloud SQL frente a requisitos de privacidad. Define qué datos del caso se guardan, finalidad, retención, control de acceso, borrado y backups. Los datos personales de casos pueden existir solo si son necesarios y protegidos; nunca RAG ni logs.
-3. **Interfaz:** Streamlit requerido por la ficha y fase 2 frente a código/plan actuales enfocados en API. Define si forma parte del alcance de fase 1 y cómo se ejecutará como servicio en GCP.
+1. **Perfil local de IA:** Ollama local pertenece a fase 001; Vertex AI pertenece a fase 002. El perfil local no debe necesitar credenciales ni llamadas cloud.
+2. **Persistencia:** PostgreSQL + pgvector local en fase 001 y Cloud SQL en fase 002. Define campos mínimos, finalidad, acceso controlado, retención, borrado y backups; casos fuera de RAG/logs.
+3. **Interfaz:** Streamlit local debe existir y pasar aceptación local en fase 001 antes de incluirse en Cloud Run en fase 002. No implementes frontend por primera vez en GCP.
 4. **Contrato API:** rutas y esquemas documentados frente a rutas existentes. Alinea FastAPI, frontend, pruebas, documentación y futura automatización; evita contratos incompatibles o rutas sin control de aprobación.
 5. **Modelo de embeddings:** `text-embedding-004` en el código/configuración/plan frente a `text-multilingual-embedding-002` en la solicitud de fase 2. Verifica dimensiones, compatibilidad del índice y necesidad de reindexar; no mezcles vectores de dimensiones/modelos distintos.
 6. **Versión de Python y dependencias:** requisito del curso frente al manifiesto real. Decide una versión soportada y compruébala en todos los entornos.
-7. **Alcance de despliegue, identidad, permisos, región, costos, escalado y apagado:** deja los valores como decisiones de planificación si no hay evidencia aprobada.
+7. **Alcance de despliegue, identidad, permisos, región y costos:** confirma los valores con el responsable. La política `delete_all` ya está aprobada; no sustituyas por conservación de recursos ni suspensión con costos residuales.
+8. **Stack y experimento de ML:** valida Python 3.12 frente al requisito actual `>=3.11`, PostgreSQL 16 frente a la versión aún no fijada y el papel de `scikit-learn` como baseline experimental o dependencia de producción. No mezcles el experimento con el runtime Ollama/Vertex ni añadas dependencias sin aprobación y evidencia.
 
 No detengas el trabajo por detalles reversibles de bajo riesgo: propón una opción conservadora, anota el supuesto y continúa. Sí detente y pregunta antes de resolver por cuenta propia un cambio que afecte datos personales, retención, mensajes al cliente, costo, infraestructura cloud, proveedor que recibe datos o alcance aprobado.
 
@@ -180,8 +192,8 @@ Antes de reportar que una fase está terminada:
 - Verifica que las pruebas no llamen a servicios cloud ni usen credenciales reales salvo prueba de integración autorizada y explícita.
 - Comprueba casos negativos: falta de aprobación, aprobación de otro texto, fuente ausente/no aprobada, inyección, datos insuficientes, salida inválida, servicio externo caído y configuración incorrecta.
 - Para clasificación, mide la precisión con el conjunto sintético aprobado y confirma el tratamiento de cada categoría y de los casos ambiguos.
-- Para GCP, comprueba el contenedor localmente antes de cualquier despliegue autorizado; verifica salud de FastAPI y Streamlit, permisos mínimos, secretos, persistencia, logs y reversibilidad de apagar/encender.
-- Repetir un script de infraestructura debe converger al mismo estado sin duplicar, destruir ni exponer recursos. «Apagar» no significa borrar.
+- Para GCP, exige primero aceptación local de la misma versión. Comprueba el contenedor localmente y la salud de FastAPI/Streamlit antes de un despliegue autorizado.
+- Prueba destrucción con allowlist: recursos de terceros nunca cambian, recursos ausentes/parciales se manejan idempotentemente y, al terminar, no queda ningún recurso creado para la fase.
 - No afirmes “idempotente”, “seguro”, “equivalente” o “cumple privacidad” sin pruebas o evidencia específica.
 
 ### Formato de entrega de cada sesión

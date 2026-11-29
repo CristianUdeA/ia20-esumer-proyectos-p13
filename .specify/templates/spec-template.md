@@ -98,12 +98,18 @@
 For each applicable principle, specify a testable requirement and acceptance
 scenario. For PQRS customer-response features, explicitly cover:
 
-- No customer release without a valid `aprobado_por` linked to the final content.
-- A verifiable contract, tariff, or regulatory citation on every generated
-  response draft; missing evidence is marked `sin fundamento` and sent to review.
-- No personal PQRS content in the RAG index or text logs.
-- Failure and manual-review behavior for invalid, low-confidence, or unavailable
-  AI, retrieval, and integration dependencies.
+- I: exact cited fragments and a fail-closed `sin fundamento` state.
+- II: only current/approved knowledge sources enter RAG; source and approval
+  metadata are verifiable.
+- III: identical local and GCP business code/contracts; provider/configuration
+  is the only phase-specific difference.
+- IV: local acceptance goals are evidenced before GCP deployment is allowed.
+- V: no customer release without valid `aprobado_por` linked to the exact final
+  content, and no sensitive action decided solely by AI.
+- VI: no personal PQRS content in RAG/text logs, secrets out of repo/artifacts,
+  untrusted input isolated, and fail-safe fallback tested.
+- VII: `delete_all` teardown covers all phase resources, including databases and
+  secrets; future destruction guards target scope and confirmation.
 
 *Example of marking unclear requirements:*
 

@@ -15,6 +15,8 @@
 
 > Todas las organizaciones, personas y cifras son **ficticias con fines educativos**, como en los laboratorios del curso.
 
+> **Alcance técnico vigente:** este README conserva la propuesta académica original, incluidos AppSheet, Make, Sheets y correo. No implica que esos componentes estén implementados ni que pertenezcan a las fases activas. La fase 001 construye y evalúa localmente FastAPI + Streamlit, Ollama y PostgreSQL + pgvector; la fase 002 solo despliega esa versión aceptada en GCP y la destruye al terminar. Consulta [`PROMPT_SPEC.md`](PROMPT_SPEC.md) y `specs/` para el alcance aprobado.
+
 > **Nota sobre los laboratorios.** Hoy están publicados los laboratorios 1 a 9. La ficha «¿sí requiere ML?» (sección 2.5) es el producto del [Laboratorio 9](../../../src/modulo_2_construir/laboratorio_9/), que trae el formato completo de formulación (8 campos) y las 10 verificaciones de una buena formulación. Las fases de Machine Learning (semanas 9 y 10) y de automatización (semanas 11 a 14) se basan en el tema y el producto que la hoja **IA** del plan define para cada sesión. Cuando se publiquen los laboratorios 10 a 20, conviene ajustar los detalles a cada guía.
 
 ## Contenido
@@ -74,7 +76,7 @@ ConectaHogar presta internet de fibra a **6.000 suscriptores** en Bello. Tiene u
 | RNF1 | Ninguna respuesta sale sin aprobación humana. |
 | RNF2 | Los textos de los clientes se tratan como **datos, no como instrucciones** (defensa contra inyección de prompt). |
 | RNF3 | Datos personales protegidos (Ley 1581). |
-| RNF4 | Costo cero o casi cero. |
+| RNF4 | Costo cero en reposo: los recursos GCP creados para pruebas o demostraciones se eliminan al terminar (`delete_all`). |
 | RNF5 | Las PQRS con datos personales no se incorporan al índice del RAG ni se copian a registros de texto; los logs contienen solo metadatos operativos mínimos. |
 
 ### 1.6 Restricciones

@@ -1,22 +1,27 @@
 openapi: 3.1.0
 info:
-  title: PQRS local - clasificación y borradores
-  version: 1.0.0
+  title: PQRS local
+  version: 1.0.0-local
   description: >-
-    Contrato del servicio FastAPI local P1. El texto y los datos del caso se
-    procesan localmente y no se guardan en logs/RAG ni se envían a Vertex AI.
-    No existe operación de envío al cliente.
+    Contrato local P1 con FastAPI. FastAPI persiste/valida; Streamlit consume
+    HTTP. Ollama, PostgreSQL y pgvector son locales. No existe operación de envío.
 servers:
   - url: http://127.0.0.1:8000
-    description: Servidor local
+    description: FastAPI local
 paths:
+  /salud:
+    get:
+      operationId: salud
+      responses:
+        '200':
+          description: Estado operativo sin secretos ni texto de caso
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SaludResponse'
   /clasificar:
     post:
       operationId: clasificarPqrs
-      summary: Clasifica una PQRS localmente
-      description: >-
-        El texto se mantiene en memoria durante la petición. No se registra ni
-        se transmite a servicios Google Cloud.
       requestBody:
         required: true
         content:
@@ -25,28 +30,17 @@ paths:
               $ref: '#/components/schemas/ClasificarRequest'
       responses:
         '200':
-          description: Resultado utilizable o clasificación escalada a revisión
+          description: Clasificación o revisión segura
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Clasificacion'
         '422':
-          description: Entrada vacía, demasiado extensa o JSON inválido
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/ValidationError'
   /borrador:
     post:
       operationId: prepararBorrador
-      summary: Prepara un borrador consultivo con fuentes aprobadas
-      description: >-
-        Retrieval usa solamente taxonomía controlada no identificable. Gemini
-        recibe esa taxonomía y extractos de fuentes aprobadas; no recibe texto,
-        PII, contrato, resumen ni borrador del caso. Si no hay fuente pertinente,
-        la salida se marca exactamente "sin fundamento". Este endpoint nunca
-        libera ni envía una respuesta. Confianza baja, datos requeridos ausentes
-        o conflicto producen revisión requerida sin un borrador listo para liberar.
+      description: Preparar borrador consultivo local; nunca enviar.
       requestBody:
         required: true
         content:
@@ -55,33 +49,115 @@ paths:
               $ref: '#/components/schemas/BorradorRequest'
       responses:
         '200':
-          description: Borrador, revisión requerida o abstención segura
+          description: Borrador, sin fundamento o revisión
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/BorradorResponse'
         '422':
-          description: Entrada vacía, demasiado extensa o JSON inválido
+          $ref: '#/components/responses/ValidationError'
+  /casos:
+    post:
+      operationId: radicarCaso
+      description: Registra un caso mínimo en PostgreSQL bajo controles aprobados.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RadicarCasoRequest'
+      responses:
+        '201':
+          description: Caso creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CasoResumen'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    get:
+      operationId: listarCasos
+      description: Bandeja local limitada por acceso del operador.
+      parameters:
+        - name: estado
+          in: query
+          schema:
+            type: string
+            enum: [recibido, clasificado, revision, borrador, aprobado_localmente]
+      responses:
+        '200':
+          description: Casos visibles al operador
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CasoResumen'
+  /casos/{radicado_id}:
+    get:
+      operationId: consultarCaso
+      parameters:
+        - name: radicado_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Detalle controlado del caso
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CasoDetalle'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /casos/{radicado_id}/borrador/aprobar:
+    post:
+      operationId: aprobarBorradorLocal
+      description: >-
+        Registra aprobación humana local contra el hash del texto exacto.
+        No envía ni entrega al cliente.
+      parameters:
+        - name: radicado_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AprobacionRequest'
+      responses:
+        '200':
+          description: Aprobación local registrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AprobacionResponse'
+        '409':
+          description: Texto, identidad o estado no puede aprobarse
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-  /salud:
-    get:
-      operationId: salud
-      summary: Estado local de salud/readiness
-      description: >-
-        No envía contenido de caso ni hace solicitudes de inferencia. Devuelve
-        únicamente estados operativos mínimos; no revela secretos ni valores de
-        configuración sensibles.
-      responses:
-        '200':
-          description: Proceso vivo; status puede ser degraded si una dependencia no está disponible
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/SaludResponse'
 components:
+  responses:
+    ValidationError:
+      description: Entrada inválida sin eco de texto sensible
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: Caso no visible o inexistente
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
   schemas:
     ClasificarRequest:
       type: object
@@ -92,11 +168,9 @@ components:
           type: string
           minLength: 1
           maxLength: 50000
-          description: Texto de PQRS; nunca se registra, persiste ni transmite a Vertex.
         correlation_id:
           type: string
           format: uuid
-          description: Identificador opaco de diagnóstico, sin datos de cliente.
     BorradorRequest:
       type: object
       additionalProperties: false
@@ -106,83 +180,46 @@ components:
           type: string
           minLength: 1
           maxLength: 50000
-          description: >-
-            Texto procesado localmente. El flujo de generación solo usa
-            etiquetas fijas y fuentes aprobadas.
         correlation_id:
           type: string
           format: uuid
     Clasificacion:
       type: object
       additionalProperties: false
-      required:
-        - cliente
-        - contrato
-        - tipo
-        - categoria
-        - urgencia
-        - resumen
-        - nivel_confianza
-        - motivo
-        - datos_ausentes
-        - revision_requerida
+      required: [cliente, contrato, tipo, categoria, urgencia, resumen, nivel_confianza, motivo, datos_ausentes, revision_requerida]
       properties:
-        cliente:
-          type: [string, 'null']
-        contrato:
-          type: [string, 'null']
+        cliente: {type: [string, 'null']}
+        contrato: {type: [string, 'null']}
         tipo:
           type: string
           enum: [Petición, Queja, Reclamo, Sugerencia]
-        categoria:
-          type: [string, 'null']
-          description: Valor de taxonomía aprobada; null si no puede identificarse.
-        urgencia:
-          type: [string, 'null']
-          description: Valor de taxonomía aprobada; null si no puede identificarse.
-        resumen:
-          type: [string, 'null']
-          description: Solo respuesta en memoria; nunca persistir ni registrar.
+        categoria: {type: [string, 'null']}
+        urgencia: {type: [string, 'null']}
+        resumen: {type: [string, 'null']}
         nivel_confianza:
           type: number
           minimum: 0
           maximum: 1
-        motivo:
-          type: string
+        motivo: {type: string}
         datos_ausentes:
           type: array
-          items:
-            type: string
-        revision_requerida:
-          type: boolean
+          items: {type: string}
+        revision_requerida: {type: boolean}
     Cita:
       type: object
       additionalProperties: false
       required: [source_id, version, ubicacion, fragmento]
       properties:
-        source_id:
-          type: string
-        version:
-          type: string
-        ubicacion:
-          type: string
-          description: Página, cláusula, tarifa o artículo verificable.
-        fragmento:
-          type: string
+        source_id: {type: string}
+        version: {type: string}
+        ubicacion: {type: string}
+        fragmento: {type: string}
     BorradorResponse:
       type: object
       additionalProperties: false
-      required:
-        - texto_borrador
-        - estado
-        - citas
-        - revision_requerida
-        - bloqueado_para_liberacion
-        - motivo_revision
+      required: [texto_borrador, estado, citas, revision_requerida, bloqueado_para_liberacion, motivo_revision]
       properties:
-        texto_borrador:
-          type: [string, 'null']
-          description: Texto consultivo; nunca enviado por este servicio.
+        texto_borrador: {type: [string, 'null']}
         estado:
           type: string
           enum: [fundamentado, sin fundamento, revision_requerida, no_disponible]
@@ -190,36 +227,89 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Cita'
-        revision_requerida:
-          type: boolean
+        revision_requerida: {type: boolean}
         bloqueado_para_liberacion:
           type: boolean
           const: true
-        motivo_revision:
+        motivo_revision: {type: [string, 'null']}
+    RadicarCasoRequest:
+      type: object
+      additionalProperties: false
+      required: [texto_pqrs]
+      properties:
+        texto_pqrs: {type: string, minLength: 1, maxLength: 50000}
+        canal:
           type: [string, 'null']
-          description: Código o motivo seguro, sin copiar el texto del caso.
+        datos_operativos:
+          type: object
+          additionalProperties: false
+          properties:
+            cliente: {type: [string, 'null']}
+            contrato: {type: [string, 'null']}
+    CasoResumen:
+      type: object
+      additionalProperties: false
+      required: [radicado_id, estado, revision_requerida, creado_en]
+      properties:
+        radicado_id: {type: string, format: uuid}
+        estado:
+          type: string
+          enum: [recibido, clasificado, revision, borrador, aprobado_localmente]
+        revision_requerida: {type: boolean}
+        creado_en: {type: string, format: date-time}
+    CasoDetalle:
+      allOf:
+        - $ref: '#/components/schemas/CasoResumen'
+        - type: object
+          additionalProperties: false
+          required: [texto_pqrs, clasificacion, borrador]
+          properties:
+            texto_pqrs: {type: [string, 'null']}
+            clasificacion:
+              oneOf:
+                - $ref: '#/components/schemas/Clasificacion'
+                - type: 'null'
+            borrador:
+              oneOf:
+                - $ref: '#/components/schemas/BorradorResponse'
+                - type: 'null'
+    AprobacionRequest:
+      type: object
+      additionalProperties: false
+      required: [aprobado_por, texto_final, texto_final_hash]
+      properties:
+        aprobado_por: {type: string, minLength: 1}
+        texto_final: {type: string, minLength: 1}
+        texto_final_hash: {type: string, minLength: 64, maxLength: 64}
+    AprobacionResponse:
+      type: object
+      additionalProperties: false
+      required: [registrada, bloqueado_para_liberacion]
+      properties:
+        registrada: {type: boolean}
+        bloqueado_para_liberacion:
+          type: boolean
+          const: true
     SaludResponse:
       type: object
       additionalProperties: false
       required: [status, components]
       properties:
-        status:
-          type: string
-          enum: [ok, degraded]
+        status: {type: string, enum: [ok, degraded]}
         components:
           type: object
-          additionalProperties:
-            type: string
-            enum: [ready, unavailable, not_configured]
+          additionalProperties: false
+          required: [fastapi, ollama, postgres, pgvector]
+          properties:
+            fastapi: {type: string, enum: [ready, unavailable]}
+            ollama: {type: string, enum: [ready, unavailable, not_configured]}
+            postgres: {type: string, enum: [ready, unavailable, not_configured]}
+            pgvector: {type: string, enum: [ready, unavailable, not_configured]}
     ErrorResponse:
       type: object
       additionalProperties: false
       required: [code, message, review_required]
       properties:
-        code:
-          type: string
-        message:
-          type: string
-          description: Mensaje genérico sin incluir texto de PQRS ni datos personales.
-        review_required:
-          type: boolean
+        code: {type: string}
+        message: {type: string}
+        review_required: {type: boolean}

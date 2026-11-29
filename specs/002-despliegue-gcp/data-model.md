@@ -1,141 +1,141 @@
-# Modelo de datos: Despliegue en Google Cloud con perfil GCP
+# Modelo de datos y estados operativos: Fase 2 GCP
 
-Este es un **modelo conceptual para revisión**, no un esquema SQL, migración ni persistencia implementada. El repositorio actual procesa las solicitudes en memoria, no tiene PostgreSQL/pgvector ni interfaz Streamlit, y no define retención de casos. No se autoriza guardar casos con datos personales hasta resolver la puerta D-03 de [plan.md](plan.md).
+Este es un modelo conceptual de diseño; no es un esquema SQL, migración ni código implementado. Describe únicamente la integración del producto local aceptado. No autoriza almacenar datos personales ni crear recursos cloud.
 
 ## Entidades
 
+### ProductoLocalAceptado
+
+Unidad inmutable de entrada a fase 2: una versión de FastAPI y Streamlit ya existentes, probadas localmente y vinculadas a contratos y evidencia.
+
+| Campo | Forma | Regla |
+|---|---|---|
+| `version_producto` | identificador/versionado | Identifica el mismo paquete y configuración candidata que se verificará en ambos perfiles. |
+| `version_fastapi` | identificador | Artefacto local aceptado; contiene las reglas y controles del backend. |
+| `version_streamlit` | identificador | Artefacto local aceptado; consume FastAPI por HTTP y no replica negocio ni accede directamente a proveedores. |
+| `contrato_http` | referencia/versionado | Baseline del OpenAPI aceptado de fase 1; fase 2 no cambia semántica ni rutas de negocio. |
+| `evidencia_local_id` | referencia opaca | Debe apuntar a evidencia local sintética para esta misma versión. |
+| `estado_aceptacion` | enum | `pendiente`, `bloqueada`, `aceptada`; solo `aceptada` permite solicitar autorización cloud. |
+
+**Transición**: paquete implementado → pruebas locales completas → puerta cuantitativa y cualitativa aprobada → `aceptada`. Evidencia ausente, fallida o de otra versión conserva el bloqueo.
+
+### EvidenciaAceptacionLocal
+
+Registro local de evaluación no personal y reproducible.
+
+| Campo | Forma | Regla |
+|---|---|---|
+| `version_producto` | referencia | Debe coincidir exactamente con el candidato de fase 2. |
+| `muestra` | conjunto/versión | ≥40 PQRS sintéticas etiquetadas. |
+| `precision_global` | porcentaje | ≥85 %. |
+| `citas_validas` | resultados trazables | Citas comprobables contra fuentes aprobadas y vigentes. |
+| `borradores_no_respaldados_liberados` | entero | Debe ser 0. |
+| `pruebas_privacidad` | estado/evidencia | Deben pasar exclusiones de RAG, logs y evidencia. |
+| `pruebas_aprobacion` | estado/evidencia | Deben pasar aprobación ausente/ambigua/modificada y texto exacto aprobado. |
+
+No incluye texto real de PQRS, PII, secretos, credenciales ni borradores de casos.
+
 ### PerfilEjecucion
 
-Configuración no secreta que selecciona proveedores y dependencias por entorno.
+Configuración no secreta que selecciona adaptadores para el mismo producto.
 
-| Campo | Tipo/forma conceptual | Reglas |
+| Campo | Forma | Regla |
 |---|---|---|
-| `perfil` | enum | `local` o `gcp`; selector previsto `RAG_PERFIL`. Valor ausente/desconocido debe fallar sin fallback silencioso. |
-| `proveedor_generativo` | identificador | Objetivo: Ollama local / Gemini vía Vertex en GCP; bloqueado hasta D-01/D-02. |
-| `proveedor_embeddings` | identificador | Objetivo GCP: `text-multilingual-embedding-002`; compatibilidad, retiro y migración bloqueados por D-06. |
-| `proveedor_persistencia` | identificador | PostgreSQL+pgvector local o Cloud SQL PostgreSQL+pgvector; su inicialización no implica autorización para almacenar casos. |
-| `referencias_configuracion` | mapa no secreto | Proyecto/región/host o referencias de secreto según decisión aprobada; no contiene valores de credenciales. |
+| `perfil` | enum | `local` o `gcp`; perfil ausente, desconocido o incompleto falla sin fallback silencioso. |
+| `proveedor_generativo` | identificador | Ollama local; Gemini mediante Vertex AI en GCP. |
+| `proveedor_embeddings` | identificador | Proveedor/modelo Ollama local; `text-multilingual-embedding-002` en GCP. |
+| `proveedor_persistencia` | identificador | PostgreSQL + pgvector local; Cloud SQL PostgreSQL + pgvector en GCP. |
+| `proveedor_secretos` | identificador | Configuración local protegida para fase 1; Secret Manager para GCP. |
+| `referencias_no_secretas` | mapa | Solo parámetros aprobados y referencias/identificadores no secretos; nunca valores de credenciales. |
 
-**Transición**: configuración validada → perfil activo; configuración inválida/servicio ausente → error observable y operación bloqueada. No se cambia automáticamente a otro proveedor.
+Cambiar perfil no modifica API, reglas, umbrales, taxonomías, fundamento, aprobación, resultados de negocio exigidos ni acciones permitidas.
 
-### SolicitudPQRS (transitoria)
+### FuenteAprobada, FragmentoRAG y VectorFuente
 
-| Campo | Tipo/forma | Reglas |
+El corpus RAG mantiene las entidades de fase 1: fuente identificable, versión/vigencia, ubicación, estado de aprobación, fragmentos exactos y vectorización asociada al modelo. Solo fuentes aprobadas, actuales y verificables pueden formar el índice.
+
+| Regla de fase 2 | Validación |
+|---|---|
+| No incluir PQRS, PII, resúmenes, borradores o logs. | Rechazo de ingesta y pruebas de privacidad con marcadores sintéticos. |
+| Registrar fuente, versión, vigencia y ubicación de citas. | Cada cita debe resolverse a un fragmento aprobado exacto. |
+| Versionar modelo y dimensión de embeddings. | No combinar índices de modelos diferentes; reindexar y validar ante cambio aprobado. |
+| Cloud SQL solo almacena conocimiento aprobado y datos sintéticos efímeros de prueba. | Destrucción de base, backups, índices y recursos creados después de cada uso. |
+
+### SolicitudPQRS y RegistroCaso
+
+El modelo operativo de casos sigue perteneciendo a fase 1. En fase 2 solo se permiten casos de prueba sintéticos y efímeros. **No se transfieren ni persisten casos reales o datos personales en GCP**, aunque el entorno local tenga una política aprobada para persistencia controlada. Texto, resúmenes, borradores y datos personales no se incorporan a RAG ni a logs.
+
+### Clasificacion, BorradorRespuesta, CitaFuente y AprobacionHumana
+
+Se conservan los esquemas, estados y reglas del producto local aceptado; no son entidades nuevas de GCP.
+
+- Clasificación, estados de revisión y salida de borrador conservan los contratos aceptados.
+- Cada afirmación debe tener cita verificable a fuente aprobada; sin fundamento válido el resultado es exactamente `sin fundamento`, requiere revisión humana y queda bloqueado.
+- Toda liberación permitida por el producto debe validar `aprobado_por` no vacío y autorizado, ligado al texto final exacto inmediatamente antes de liberarlo.
+- No se añade ni se autoriza una ruta nueva de envío; fase 2 no relaja controles humanos.
+
+### SecretoReferencia
+
+| Campo | Forma | Regla |
 |---|---|---|
-| `texto_pqrs` | string | Dato no confiable; permanece en memoria conforme al diseño actual. No se escribe a logs/RAG y no se envía a Vertex bajo el supuesto seguro provisional. |
-| `correlation_id` | UUID opaco opcional | Solo diagnóstico mínimo; no derivado del texto ni identidad de cliente. |
+| `referencia` | identificador no secreto | Permite resolver el secreto administrado sin almacenar su valor en configuración del producto. |
+| `identidad_runtime` | referencia no secreta | Principal mínimo autorizado a leer la referencia requerida. |
+| `valor` | sensible | Nunca entra en código, Git, imagen, artefacto, salida, log o evidencia. |
 
-**Ciclo de vida**: validación → clasificación/revisión → borrador consultivo → respuesta al operador → liberación de referencias de memoria. Una entidad persistente de caso no se define hasta aprobar propósito y controles.
+El inventario de referencias, identidad y permisos queda pendiente de diseño. No se incluyen valores ni identificadores reales en este documento.
 
-### RegistroCaso (propuesto, condicionado)
+### OperacionTemporal y RecursoAllowlist
 
-No representa una tabla aprobada ni existente. Si la persona responsable determina que la persistencia es necesaria, debe especificar antes de implementarla:
+Representan un despliegue temporal y su alcance destructivo exacto.
 
-- campos estrictamente necesarios y propósito de tratamiento;
-- si contiene datos identificables o sensibles y cómo se separan de RAG/logs;
-- identidad/roles de acceso, auditoría, retención y borrado verificable;
-- cifrado, backups, restauración y límites de transferencia entre local y Cloud SQL.
-
-Hasta resolver D-03, el estado seguro es **no persistir texto, datos personales, resumen ni borrador**. La arquitectura no debe asumir que Cloud SQL es almacenamiento de casos solo porque sea el motor requerido.
-
-### FuenteAprobada
-
-Conocimiento permitido para fundamentar borradores.
-
-| Campo | Tipo/forma conceptual | Reglas |
+| Campo | Forma | Regla |
 |---|---|---|
-| `source_id` | identificador estable | Referencia opaca a documento autorizado. |
-| `tipo_fuente` | enum | Contrato, tarifa, procedimiento o norma/regulación aplicable. |
-| `version` | identificador/fecha | Obligatorio para distinguir contenido vigente. |
-| `ubicacion` | string | Página, cláusula, tarifa o artículo que pueda verificar una persona. |
-| `aprobada` | boolean | Solo contenido aprobado y vigente puede formar el corpus RAG. |
-| `contenido` | texto | Solo documento permitido; no PQRS, datos personales ni borradores de casos. |
+| `operacion_id` | identificador local | Correlación sin texto de caso ni secretos. |
+| `proyecto_exacto` | identificador | Debe coincidir con autorización separada y confirmación explícita. |
+| `recursos_permitidos` | lista de IDs canónicos exactos | Exhaustiva; solo recursos creados por esta fase y cubre dependencias transitivas. |
+| `tipo_recurso` | enum/string | Incluye Cloud Run, Cloud SQL, Secret Manager, artefactos/imágenes, almacenamiento, red, identidades y demás recursos creados. |
+| `estado` | enum | `autorizada`, `desplegada`, `verificada`, `destruyendo`, `destruida`, `fallida`. |
+| `confirmacion` | comprobante | Debe identificar sin ambigüedad proyecto y allowlist; si falta o difiere, no se elimina nada. |
+| `resultado_verificacion` | estados/IDs | Prueba que todos los recursos permitidos desaparecieron y que no se alteraron recursos ajenos. |
 
-### FragmentoRAG y VectorFuente
+El proyecto en sí y los recursos preexistentes/compartidos quedan siempre fuera del objetivo de eliminación. Si un recurso no está en la allowlist, está compartido o su propiedad no es inequívoca, la destrucción se detiene para revisar y volver a confirmar el alcance.
 
-| Campo | Tipo/forma conceptual | Reglas |
-|---|---|---|
-| `chunk_id` | identificador | Único dentro del manifiesto/índice versionado. |
-| `source_id`, `version`, `ubicacion` | referencias | Deben apuntar a `FuenteAprobada` vigente y aprobada. |
-| `texto_fragmento` | texto | Derivado únicamente de la fuente aprobada. |
-| `modelo_embedding` | string | Se registra para cada índice; objetivo solicitado `text-multilingual-embedding-002`, sujeto a D-06. |
-| `dimension_embedding` | entero | Debe coincidir con la dimensión del modelo/índice; el modelo solicitado ofrece hasta 768 dimensiones según documentación consultada. No mezclar modelos aunque compartan dimensión. |
-| `embedding` | vector | Un único modelo/dimensión por versión de índice; reconstruir y validar al cambiar el modelo. |
+### EvidenciaSinteticaLocal
 
-La ubicación física (PostgreSQL/pgvector frente a otros artefactos de conocimiento) queda condicionada a D-03. Ningún texto del caso se indexa.
+Único resultado de prueba conservable: métricas agregadas y sintéticas, estado de controles, referencias de versión y evidencia de destrucción sin valores secretos ni contenido personal. No conserva imágenes, bases, secretos, datos de prueba ni otros recursos cloud.
 
-### BorradorRespuesta
-
-| Campo | Tipo/forma conceptual | Reglas |
-|---|---|---|
-| `texto_borrador` | string/null | Consultivo; no se libera automáticamente. No entra a logs ni al índice. |
-| `estado` | enum | Mantener el contrato de fase 001: `fundamentado`, `sin fundamento`, `revision_requerida`, `no_disponible`. |
-| `citas` | lista de referencias | Cada cita debe resolver a fuente aprobada, versión y ubicación verificable. |
-| `revision_requerida` | boolean | Obligatorio si falta fundamento, hay baja confianza, error o datos insuficientes. |
-| `bloqueado_para_liberacion` | boolean | Debe ser `true` para esta API; no hay ruta de envío implementada. |
-
-### AprobacionHumana (invariante conceptual)
-
-No se define tabla ni endpoint nuevo. Cualquier liberación futura debe mantener:
-
-| Campo | Tipo/forma conceptual | Reglas |
-|---|---|---|
-| `aprobado_por` | identidad no vacía | Identifica a la persona aprobadora; debe validarse antes de liberar. |
-| `digest_texto_final` | SHA-256 u otro formato aprobado | Corresponde al texto final exacto, no a una versión anterior. |
-| `fecha_aprobacion` | instante | Evidencia asociada a la revisión humana, si se autoriza persistirla. |
-
-El helper existente comprueba identidad no vacía y digest SHA-256, pero no registra ni envía una respuesta. Si se autoriza persistir aprobaciones, definir acceso/retención/auditoría junto con D-03.
-
-### Secreto y ReferenciaSecreto
-
-| Campo | Tipo/forma conceptual | Reglas |
-|---|---|---|
-| `secret_id` | referencia no secreta | Identificador de Secret Manager; nunca incluye el valor del secreto. |
-| `identidad_autorizada` | principal/rol | Solo la identidad aprobada puede acceder al secreto requerido. |
-| `valor_secreto` | bytes/texto sensible | No se representa como dato de aplicación persistente; no se registra, muestra, versiona ni incluye en imágenes. |
-
-No se han identificado nombres ni valores de secretos de producción. Su inventario y mecanismo de consumo dependen de D-08.
-
-### EstadoDespliegue
-
-Entidad operacional abstracta para comprobaciones de interfaz, API y dependencias.
-
-| Campo | Tipo/forma conceptual | Reglas |
-|---|---|---|
-| `componente` | enum/string corto | API, UI, persistencia, proveedor; sin contenido de casos. |
-| `estado` | enum | `ready`, `unavailable`, `not_configured` u otro estado de contrato aprobado. |
-| `codigo_error` | código breve | Sin texto de PQRS, secretos, prompt ni respuesta. |
-| `duracion_ms` | entero opcional | Solo métrica operacional mínima. |
-
-La respuesta actual `/salud` es estática; la semántica de liveness/readiness y qué dependencias bloquean tráfico se debe aprobar al decidir D-04.
-
-## Relaciones y estados
+## Relaciones y flujo
 
 ```text
-PerfilEjecucion validado
-  ├─> proveedores permitidos para perfil (decisión D-01/D-02)
-  ├─> FuenteAprobada -> FragmentoRAG + VectorFuente (sin datos de caso)
-  └─> SolicitudPQRS transitoria -> Clasificación -> BorradorRespuesta
-                                      └─> AprobacionHumana antes de cualquier
-                                          liberación futura (no implementada)
+ProductoLocalAceptado
+  ├─ requiere EvidenciaAceptacionLocal de la misma versión
+  ├─ se ejecuta con PerfilEjecucion local o gcp sin bifurcar negocio
+  ├─ usa FuenteAprobada -> FragmentoRAG -> VectorFuente
+  └─ produce Clasificacion/BorradorRespuesta/CitaFuente
+       └─ mantiene AprobacionHumana exacta antes de cualquier liberación
+
+Gate local + autorización separada + RecursoAllowlist confirmada
+  -> desplegar -> verificar paridad -> destruir todos los recursos -> verificar cero remanentes
+  -> guardar solo EvidenciaSinteticaLocal
 ```
 
-Estados de solicitud:
+Estados operativos:
 
 ```text
-configuración válida → procesar → resultado/revisión humana
-configuración inválida o dependencia indisponible → fallo observable y seguro
-sin fuente verificable → "sin fundamento" + revisión + bloqueado
+sin aceptación local / evidencia incompleta -> bloqueado; cero recursos GCP
+aceptación local válida -> elegible para autorización (no equivale a autorización)
+autorización + alcance exacto -> desplegado -> verificado
+fin, error o cancelación -> destroy con allowlist -> verificación de destrucción
+destroy ambiguo/incompleto -> detenerse, no tocar recursos ajenos, corregir y reconfirmar
 ```
 
-No existe transición a `enviado` en la API actual. La persistencia de solicitudes no forma parte del modelo aprobado.
+## Invariantes de datos y ciclo de vida
 
-## Invariantes de privacidad y operación
-
-1. Solo fuentes aprobadas y sin datos personales se admiten en el corpus RAG.
-2. No escribir texto/PII de PQRS, resúmenes, prompts o borradores en logs, imágenes ni vectores.
-3. No enviar payloads de caso a Vertex sin resolución explícita que sea compatible con la Constitución; el supuesto actual es no enviar.
-4. Secretos se representan por referencias y se obtienen mediante identidad autorizada; ningún valor en `.env.example`, repositorio, argumentos, imagen o salida de consola.
-5. Aprobación y digest deben corresponder al texto exacto inmediatamente antes de cualquier liberación.
-6. Apagar servicios de ejecución no borra Cloud SQL, secretos ni otros recursos persistentes.
-7. Entidades `RegistroCaso`, `AprobacionHumana` persistida y tablas físicas de pgvector permanecen conceptuales hasta aprobación de alcance, acceso y retención.
+1. FastAPI y Streamlit existen y pasan localmente antes de cualquier integración GCP.
+2. Solo fuentes aprobadas y vigentes entran al RAG; ninguna solicitud de caso se indexa.
+3. Ningún texto real de PQRS, dato personal, secreto o credencial se usa en pruebas/evidencia cloud.
+4. Contratos de negocio, controles humanos, fundamento y resultado observable no cambian por perfil.
+5. La autorización GCP es independiente y necesaria; esta documentación no la concede.
+6. Toda prueba/demo, fallo o terminación acaba en `delete_all`; no hay modo de apagado reversible como sustituto.
+7. Destrucción abarca todos los recursos creados, facturables o no; solo actúa en proyecto/IDs de la allowlist exacta y confirmada.
+8. El único material retenido es evidencia sintética local, sin datos personales ni secretos.

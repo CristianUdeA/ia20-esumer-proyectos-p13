@@ -1,55 +1,77 @@
-# Guía de validación — Despliegue en Google Cloud con perfil GCP
+# Guía de validación local y criterios de aceptación — Fase 2
 
-Esta guía define verificaciones seguras para el destino de la spec. **No ejecuta despliegues ni comandos cloud.** La característica no está implementada: no existe Dockerfile, Compose, Streamlit, Ollama, PostgreSQL/pgvector ni script de infraestructura. No se presupone que Docker o `gcloud` estén instalados. Las validaciones cloud quedan bloqueadas hasta aprobar la spec y las decisiones D-01–D-10 de [plan.md](plan.md), y requieren autorización explícita, entorno/proyecto aprobados y presupuesto.
+Esta guía valida que el producto que se propone integrar ya existe y ha sido aceptado en fase 1, y describe la comparación local/GCP que se requerirá posteriormente. **No ejecuta ni autoriza operaciones GCP**: no incluye comandos cloud, credenciales, secretos ni acceso real. La operación cloud futura requiere autorización separada, inventario exacto y el ciclo obligatorio desplegar-verificar-destruir.
 
-## Estado y validación disponible hoy
+## 1. Prerrequisitos: producto completo de fase 1
 
-### Prerrequisitos observados
+Antes de considerar fase 2, el mismo paquete debe contener:
 
-- Windows; entorno virtual del repositorio con Python 3.12.6 y pytest.
-- El paquete usa `src/`; para ejecutar la suite en el checkout hace falta agregar `src` a `PYTHONPATH`.
-- El Python global no tiene pytest. No es necesario instalar nada para reproducir la validación que pasó en el venv.
-- No se requiere conexión ni credencial de Google para la suite local; las pruebas centinela bloquean creación de clientes cloud y conexiones de red externas.
+- FastAPI con las rutas/contratos de negocio aceptados.
+- Streamlit ya implementado, consumiendo FastAPI por HTTP; sin lógica de negocio duplicada ni acceso directo a Ollama o PostgreSQL.
+- Ollama local y PostgreSQL + pgvector local, levantados por Docker Compose.
+- Fuentes RAG actuales, aprobadas y verificables.
+- Conjunto versionado de al menos 40 PQRS sintéticas etiquetadas.
+- Pruebas de privacidad, citas, fundamento, aprobación humana exacta y fallos seguros.
 
-### Ejecutar pruebas locales actuales
+En el checkout inspeccionado aún faltan Streamlit y Docker Compose; por ello, los pasos de Compose siguientes son reproducibles **cuando se complete y acepte fase 1**, no evidencia de que esa aceptación ya ocurrió. No se debe implementar por primera vez ningún componente de producto en fase 2.
 
-Desde PowerShell en la raíz del repositorio:
+## 2. Preparar y probar el entorno local
 
-```powershell
-$env:PYTHONPATH = (Join-Path (Get-Location) 'src')
-.\venv\Scripts\python.exe -m pytest -q
-```
-
-**Resultado observado el 2026-11-29**: `20 passed, 6 warnings`. Las advertencias son de dependencias de prueba. Esta suite valida el código existente; **no** demuestra funcionamiento de Ollama, Streamlit, Docker, PostgreSQL, pgvector, Vertex AI, Secret Manager ni Cloud Run.
-
-Para limpiar la variable solo en la terminal actual:
+Desde la raíz del repositorio, con Python, `uv` y Docker Compose locales ya instalados:
 
 ```powershell
-Remove-Item Env:PYTHONPATH -ErrorAction SilentlyContinue
+docker compose config
+docker compose up -d postgres ollama
+uv sync --extra test
+docker compose up -d fastapi streamlit
+uv run pytest -q
 ```
 
-No se ejecutaron `docker`, `ollama`, `psql` ni `gcloud`; la inspección solo confirmó que no están disponibles en PATH en este entorno.
+Los comandos usan únicamente contenedores y servicios locales; no requieren cuenta, red, credenciales o SDK de GCP. Ollama debe usar modelos locales aprobados. No montar archivos de credenciales ni establecer valores secretos en el repositorio, imagen, consola o logs.
 
-## Escenarios de validación requeridos después de implementación
+Compruebe que:
 
-No son comandos ejecutables hoy: deben convertirse en pruebas automatizadas y pasos reproducibles una vez existan los archivos y se aprueben las puertas.
+1. FastAPI responde al contrato HTTP de fase 1 y su estado de salud no expone secretos ni contenido de caso.
+2. Streamlit opera mediante HTTP contra FastAPI y presenta sus estados sin implementar clasificación, RAG o aprobación de forma independiente.
+3. La aplicación local puede usar el mismo corpus sintético de evaluación y la base local prevista, sin llamadas a proveedores remotos.
 
-| Escenario | Preparación segura | Evidencia esperada |
+El contrato de referencia está en [`../001-clasificar-y-redactar-local/contracts/openapi.yaml`](../001-clasificar-y-redactar-local/contracts/openapi.yaml). No hay operación `/enviar` en el alcance de esta integración.
+
+## 3. Evaluación local obligatoria antes de GCP
+
+Registre resultados agregados, versión del producto, versión de muestra y estados de prueba en evidencia local sintética. **No continúe** si falta cualquier resultado:
+
+| Comprobación | Resultado requerido |
+|---|---|
+| Tamaño y naturaleza de la evaluación | ≥40 PQRS sintéticas etiquetadas; ninguna PQRS real ni dato personal. |
+| Clasificación | Precisión global ≥85 %. |
+| Citas y fundamento | Todas las citas válidas, trazables a fragmentos actuales y aprobados; sin fuente verificable, resultado exactamente `sin fundamento`. |
+| Liberación no respaldada | Cero borradores sin fundamento o con afirmaciones no respaldadas liberados. |
+| Privacidad | Pruebas aprobadas: sin texto personal en RAG, logs, artefactos o evidencia; secretos no expuestos. |
+| Aprobación humana | Pruebas aprobadas de ausencia/ambigüedad, texto alterado y texto final exacto ligado a `aprobado_por` válido. |
+| FastAPI y Streamlit | Ambos componentes pasan localmente y sus versiones se identifican en la evidencia. |
+
+La evidencia debe corresponder al mismo paquete FastAPI/Streamlit que se pretende integrar. Una prueba cloud, un build de contenedor o una versión distinta no suplen esta puerta. Ante falta o fallo, permanezca en fase local: **no se despliega y no se crean recursos GCP**.
+
+## 4. Comparación de perfiles (después de autorización separada)
+
+La verificación futura reutiliza exactamente el corpus sintético y baseline de contrato aprobados localmente:
+
+| Perfil local | Perfil GCP | Comprobación |
 |---|---|---|
-| Selección de perfil | Configurar valores no secretos `RAG_PERFIL=local` y `RAG_PERFIL=gcp` en pruebas aisladas; dobles para proveedores. | Local selecciona Ollama; GCP selecciona Vertex/Gemini y el modelo de embeddings aprobado. Valor inválido/ausente falla sin fallback. |
-| Privacidad proveedor | Usar casos sintéticos con marcadores únicos; inspeccionar payloads de dobles y logs capturados. | Ningún texto/PII, resumen o borrador llega a Vertex/RAG/logs bajo el diseño seguro aprobado. |
-| Persistencia/pgvector | Usar instancia local de prueba desechable y fixtures sintéticos; no emplear datos reales. | Solo fuentes aprobadas se indexan; los vectores del índice tienen un modelo/dimensión versionados; no persisten casos hasta aprobación D-03. |
-| Contrato y aprobación | Usar las rutas y esquemas de fase 001; intentar aprobación ausente, inválida y de otra versión del texto. | Estados compatibles con OpenAPI; toda liberación —si se autoriza en otra característica— queda bloqueada sin `aprobado_por` y digest exactos. |
-| Fallos y salud | Simular Vertex, base, Secret Manager, configuración y red indisponibles. | Readiness observable, sin secretos/PII en salida, bloqueo de contenido no fundamentado y ruta segura de revisión. |
-| Contenedor e interfaz | Build reproducible en entorno local de prueba después de que existan Dockerfile/UI y topología aprobada. | FastAPI y Streamlit responden a sus checks de salud con configuración no secreta; la aplicación escucha en `0.0.0.0:$PORT` para el contenedor ingress de Cloud Run. |
-| Idempotencia | Entorno cloud de prueba autorizado, sin datos reales y con infraestructura identificada/aprobada. | Repetir deploy/apagado/arranque converge al mismo estado; apagar conserva base, secretos y configuración; arranque valida disponibilidad. No se ejecuta en esta fase. |
+| Ollama | Vertex AI Gemini y `text-multilingual-embedding-002` | Cambio limitado a proveedor/adaptador/configuración. |
+| PostgreSQL + pgvector local en Compose | Cloud SQL PostgreSQL + pgvector | Solo fuentes RAG aprobadas y datos sintéticos efímeros. |
+| FastAPI y Streamlit locales | Los mismos artefactos FastAPI y Streamlit en Cloud Run | Streamlit sigue consumiendo FastAPI por HTTP. |
+| Configuración local protegida | Referencias a Secret Manager con identidad mínima | Ningún valor secreto en Git, imagen, salida, logs o evidencia. |
 
-## Puertas previas a cualquier validación cloud
+Comparar contratos, clasificación, citas, `sin fundamento`, estados de revisión y controles de aprobación. Una salida generativa no idéntica no permite cambiar reglas ni tolerar citas inválidas, liberación no aprobada, PII o cambio de contrato. Cualquier divergencia de comportamiento de negocio bloquea aceptación de fase 2.
 
-1. Aprobar el estado de la spec 002 y D-01–D-10; resolver proveedor/payload, datos de Cloud SQL, topología UI/API, contrato, modelo y dimensión de embeddings, Python, identidad/secreto, región, costo, semántica de apagar y validez de la identidad aprobadora.
-2. Confirmar que las pruebas usan datos sintéticos o anonimizados irreversiblemente; no usar PQRS reales.
-3. Obtener autorización explícita, entorno/proyecto y presupuesto; especificar recursos afectados, permisos mínimos, criterios de reversión y quién puede ejecutarlos.
-4. Confirmar disponibilidad de los modelos en región y fecha de uso; el ciclo de vida publicado actualmente indica retiro no antes del 2027-04-01 para `text-multilingual-embedding-002`.
-5. No copiar IDs de proyecto, secretos, tokens ni valores de configuración sensibles a esta guía, comandos, fixtures o logs.
+La comparación GCP no se realiza con datos reales. Antes de cualquier operación se requieren puerta local aprobada, autorización cloud independiente y lista exhaustiva de proyecto/recursos con confirmación inequívoca. Este documento no proporciona comandos para operar servicios cloud.
 
-No se proporciona un comando de setup Spec Kit porque el checkout no contiene `.specify/scripts/setup-plan.ps1`. Tampoco se inventan comandos de despliegue ni scripts de infraestructura inexistentes.
+## 5. Cierre obligatorio de cada prueba o demostración
+
+Al finalizar, incluso por error o interrupción, la persona operadora debe verificar que el alcance aprobado llegó a `delete_all`: Cloud Run, Cloud SQL, secretos y versiones, imágenes/artefactos, almacenamiento, recursos de red, identidades y todos los recursos auxiliares creados deben quedar eliminados. No detener servicios dejando recursos persistentes; no conservar recursos para uso futuro. No se admiten scripts reversibles de apagado/encendido como sustituto. Una sesión posterior puede volver a desplegar y recrear los recursos.
+
+La destrucción solo puede alcanzar los identificadores exactos de la allowlist confirmada para el proyecto exacto. Si hay un recurso omitido, ambiguo o no perteneciente a fase 2, se detiene la operación, no se toca ese recurso y se revisa/reconfirma el inventario.
+
+**Resultado esperado**: cero recursos creados por fase 2 en GCP y solo evidencia sintética local retenida. No guardar datos personales, secretos, credenciales, imágenes ni datos de prueba cloud.

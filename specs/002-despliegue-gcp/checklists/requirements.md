@@ -1,14 +1,12 @@
-# Specification Quality Checklist: Despliegue en Google Cloud con perfil GCP
+# Specification Quality Checklist: Integración y despliegue temporal en GCP
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
 **Created**: 2026-11-29
 **Feature**: [spec.md](../spec.md)
 
-**Estado de readiness del paquete**: la calidad estructural de la spec se revisó, pero el paquete permanece **incompleto para aprobación e implementación**. Las puertas de decisión D-01–D-10 del plan siguen pendientes. Los checks de contenido de abajo no autorizan implementación ni despliegue.
-
 ## Content Quality
 
-- [x] No implementation details (languages, frameworks, APIs)
+- [x] No implementation details beyond the named GCP integration and lifecycle boundaries
 - [x] Focused on user value and business needs
 - [x] Written for non-technical stakeholders
 - [x] All mandatory sections completed
@@ -18,28 +16,32 @@
 - [x] No [NEEDS CLARIFICATION] markers remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
-- [x] Success criteria are technology-agnostic (no implementation details)
+- [x] Success criteria are technology-agnostic at the outcome level
 - [x] All acceptance scenarios are defined
 - [x] Edge cases are identified
-- [x] Scope is clearly bounded
+- [x] Scope is clearly bounded to integrating and testing the locally accepted product
 - [x] Dependencies and assumptions identified
 
 ## Feature Readiness
 
 - [x] All functional requirements have clear acceptance criteria
-- [x] User scenarios cover primary flows
+- [x] User scenarios cover the local acceptance gate, parity testing, and destroy lifecycle
 - [x] Feature meets measurable outcomes defined in Success Criteria
-- [x] No implementation details leak into specification
+- [x] No implementation details leak into specification beyond required provider/resource names
 
 ## Notes
 
-- Los nombres Cloud Run, Vertex AI, Cloud SQL, Secret Manager, `RAG_PERFIL` y los modelos se conservan porque forman parte explícita del alcance solicitado; los detalles de configuración y diseño operativo se dejan para planificación.
-- Se revisaron la Constitución, la especificación 001 y los archivos actuales del proyecto. La especificación limita el perfil cloud a configuración/proveedores y mantiene la política de privacidad y aprobación.
-- La checklist evalúa la completitud textual de `spec.md`; no certifica que las decisiones de arquitectura, retención, identidad de aprobación, configuración cloud o implementación estén aprobadas.
+- Validated against Constitution v2.0.0, especially its seven principles, hard local-evaluation gate, exact `aprobado_por` control, privacy/Ley 1581 requirements, and `delete_all` policy.
+- The required lifecycle is deploy, verify, destroy, and verify destruction. No cloud resource is retained after a test/demo.
+- The specification now treats both locally accepted FastAPI and Streamlit as existing input artifacts and requires both to be deployed to GCP without recreating UI or business logic there.
+- The phase-002 plan, research, contract and tasks are aligned with the `delete_all` deploy-verify-destroy lifecycle; all task boxes remain pending and are not evidence of completed implementation or authorization.
+- The specification package is internally complete and ready for `/speckit.clarify` or `/speckit.plan` from a specification-quality perspective. Local phase-001 evidence and separate external GCP authorization remain pending.
+- Checklist passes assess specification quality only. They do not mean phase 001 has been accepted or authorize real-cloud execution.
 
-## Readiness gates — pendientes
+## External gates before any real GCP use
 
-- [ ] Resolver y registrar las decisiones D-01–D-10 de `../plan.md` con aprobación de la persona responsable.
-- [ ] Reconciliar la spec 002 con la arquitectura aprobada para fase 001 sin debilitar privacidad, fuentes ni aprobación.
-- [ ] Aprobar formalmente `spec.md` antes de iniciar cualquier tarea de implementación.
-- [ ] Autorizar por separado el proyecto/entorno, costos, secretos y cualquier operación real de GCP antes de desplegar.
+- [ ] Attach phase-001 acceptance evidence for the exact candidate version: >=40 synthetic PQRS, >=85% classification, valid traceable citations, zero unsupported/`sin fundamento` drafts released, and passing privacy and exact-approval tests.
+- [ ] Confirm the exact accepted phase-001 package contains both FastAPI and Streamlit and bind the package versions, local acceptance evidence, and HTTP integration baseline to phase 002.
+- [ ] Reconcile the existing phase-002 plan/tasks and any dependent operational artifacts with the approved interface boundary, hard local gate, and deploy-verify-destroy lifecycle before implementation.
+- [ ] Obtain separate, explicit authorization for real GCP execution and confirm the exact project and phase-owned resource allowlist before any deployment or destruction.
+- [ ] After every test/demo or early termination, verify `delete_all`; retain only local synthetic evidence and no GCP resources.

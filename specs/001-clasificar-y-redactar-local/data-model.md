@@ -1,114 +1,100 @@
-# Modelo de datos: Clasificación y redacción local de PQRS
+# Modelo de datos local: P1
 
-Este modelo define datos en memoria y artefactos de conocimiento aprobados. No autoriza a almacenar texto o datos personales de casos en Cloud Storage, logs, trazas, cachés ni el índice RAG.
+## Alcance
+
+Los datos de casos pueden persistir en PostgreSQL únicamente después de decisiones explícitas de finalidad, acceso, retención y eliminación. No existe una duración de retención aprobada en los artefactos actuales; no se inventa. El texto de casos y PII no ingresan al RAG ni a logs. pgvector contiene solo fragmentos de fuentes aprobadas.
 
 ## Entidades
 
-### SolicitudPQRS (payload transitorio)
+### SolicitudPQRS / Caso
 
-| Campo | Tipo/forma | Reglas |
+Campos operativos mínimos sugeridos:
+
+| Campo | Tipo | Regla |
 |---|---|---|
-| `texto` | string | Obligatorio, longitud máxima definida por configuración; se procesa localmente. Nunca se registra, persiste ni transmite a Vertex. |
-| `correlation_id` | UUID opaco | Opcional o generado por servidor; solo metadato operacional, no derivado del texto. |
+| `radicado_id` | UUID | Identificador opaco generado localmente. |
+| `texto_pqrs` | texto | Necesario para operación; acceso controlado; no RAG/log. |
+| `cliente` | texto/null | Mínimo necesario; sensible; no log. |
+| `contrato` | texto/null | Mínimo necesario; sensible; no log. |
+| `tipo` | enum | Petición, Queja, Reclamo, Sugerencia. |
+| `categoria` | enum/null | Solo taxonomía aprobada. |
+| `urgencia` | enum/null | Solo taxonomía aprobada. |
+| `resumen` | texto/null | Sensible; no RAG/log. |
+| `nivel_confianza` | decimal [0,1] | `<0.70` activa revisión. |
+| `estado` | enum | `recibido`, `clasificado`, `revision`, `borrador`, `aprobado_localmente`. |
+| `revision_requerida` | boolean | True ante baja confianza, falta, conflicto o fallo. |
+| `creado_en` | timestamp | Metadato permitido. |
 
-**Ciclo de vida**: validación → clasificación/redacción en memoria → respuesta al operador → liberación de referencias de memoria al completar la petición. No se conserva en esta API.
+**Persistencia**: PostgreSQL, sujeto a propósito/acceso/retención aprobados. No persiste un número regulatorio adicional sin decisión.
 
 ### Clasificacion
 
-| Campo | Tipo/forma | Reglas |
-|---|---|---|
-| `cliente` | string o null | Extraído localmente; nunca inventar; sensible; no enviar a cloud ni logs. |
-| `contrato` | string o null | Extraído localmente; nunca inventar; sensible; no enviar a cloud ni logs. |
-| `tipo` | enum | `Petición`, `Queja`, `Reclamo`, `Sugerencia`; salida fuera del enum invalida la clasificación. |
-| `categoria` | string | Debe pertenecer a la taxonomía aprobada y configurada; si no, revisión. |
-| `urgencia` | string | Debe pertenecer a la taxonomía aprobada y configurada; si no, revisión. |
-| `resumen` | string o null | Solo para respuesta de la petición; no almacenar ni registrar; no enviar a Vertex. |
-| `nivel_confianza` | número [0,1] | <0,70 es baja; ausente/no válido equivale a resultado no confiable. |
-| `motivo` | string | Explicación para el operador; no poner en logs. |
-| `datos_ausentes` | lista de nombres de campo | Indica campos no extraídos; no incluye valores. |
-| `revision_requerida` | boolean | True si confianza <0,70, datos requeridos ausentes, conflicto, salida inválida o taxonomía desconocida. |
+Contiene `tipo`, `categoria`, `urgencia`, `cliente`, `contrato`, `resumen`, `nivel_confianza`, `motivo`, `datos_ausentes` y `revision_requerida`. No se registra el texto ni motivo sensible en logs.
 
 ### FuenteAprobada
 
-| Campo | Tipo/forma | Reglas |
+| Campo | Tipo | Regla |
 |---|---|---|
-| `source_id` | string estable | Identificador opaco del documento permitido. |
-| `titulo` | string | Título aprobado; sin datos de cliente. |
-| `tipo_fuente` | enum | Contrato, tarifa, procedimiento o norma/regulación. |
-| `version` | string/fecha | Versión vigente para trazabilidad. |
-| `ubicacion` | string | Página, cláusula, tarifa o artículo verificable. |
-| `aprobada` | boolean | Solo `true` puede entrar a ingesta y retrieval. |
-| `contenido` | string | Fragmento de fuente no personal y aprobado. |
-
-**Validación**: negar ingesta si no está aprobado, está vencido, contiene datos personales de PQRS o falta identificación de versión/ubicación verificable.
+| `source_id` | UUID/string | Identificador estable. |
+| `titulo` | texto | Sin PII de casos. |
+| `tipo_fuente` | enum | Contrato, tarifa, procedimiento, norma. |
+| `version` | texto/fecha | Vigencia verificable. |
+| `ubicacion` | texto | Página, cláusula, artículo o tarifa. |
+| `estado_aprobacion` | enum | Solo `aprobada` admite ingesta. |
+| `vigencia_desde/hasta` | fechas/null | Mantiene vigencia. |
 
 ### FragmentoRAG
 
-| Campo | Tipo/forma | Reglas |
-|---|---|---|
-| `chunk_id` | string estable | Referencia opaca al fragmento. |
-| `source_id`, `version`, `ubicacion` | referencias | Deben apuntar a FuenteAprobada aprobada. |
-| `texto_fragmento` | string | Solo contenido de fuente permitida; sin entrada, resumen ni respuesta de caso. |
-| `embedding_model` | string | `text-embedding-004` para el índice de este hito; registrado en manifiesto. |
-| `embedding` | vector numérico | Dimensión consistente dentro de un índice/versionado. |
-
-**Ubicación**: objeto versionado en bucket privado de Cloud Storage. No contiene identificadores de caso, texto de PQRS ni metadatos personales.
+Campos: `chunk_id`, `source_id`, `version`, `ubicacion`, `texto_fragmento`, `embedding_model`, `embedding`, `created_at`. El embedding vive en pgvector. Rechazar fuentes no aprobadas, vencidas, incompletas o que contengan PQRS/PII.
 
 ### BorradorRespuesta
 
-| Campo | Tipo/forma | Reglas |
+| Campo | Tipo | Regla |
 |---|---|---|
-| `texto` | string o null | Consultivo; no se libera al cliente. Puede incluir datos sensibles en el resultado al operador, pero nunca en logs ni payloads cloud. |
+| `texto_borrador` | texto/null | Consultivo; no log ni RAG. |
 | `estado` | enum | `fundamentado`, `sin fundamento`, `revision_requerida`, `no_disponible`. |
-| `citas` | lista de CitaFuente | Vacía o una o más citas verificables; toda afirmación factual del borrador debe estar apoyada. |
-| `revision_requerida` | boolean | Obligatorio para sin fuente, baja confianza, fallo o datos insuficientes. |
-| `bloqueado_para_liberacion` | boolean | True siempre en este servicio; no ofrece endpoint de envío. |
-| `motivo_revision` | enum/string corto | Código de control, nunca un volcado de texto de entrada. |
+| `citas` | lista<CitaFuente> | Obligatoria para afirmar hechos. |
+| `revision_requerida` | boolean | Siempre true salvo fundamentos completos revisados. |
+| `bloqueado_para_liberacion` | boolean | Siempre true en P1. |
 
 ### CitaFuente
 
-| Campo | Tipo/forma | Reglas |
-|---|---|---|
-| `source_id` | referencia | Debe existir en el manifiesto aprobado. |
-| `version` | string | Debe coincidir con la versión recuperada. |
-| `ubicacion` | string | Página/cláusula/artículo consultable por la persona revisora. |
-| `fragmento` | string | Extracto no personal que sustenta afirmaciones. |
+`source_id`, `version`, `ubicacion`, `fragmento`. La cita debe señalar contenido aprobado y localizable.
 
-### EventoOperacional (metadatos únicamente)
+### AprobacionHumana
 
-| Campo | Tipo/forma | Reglas |
-|---|---|---|
-| `correlation_id` | UUID opaco | No contiene identificadores de caso/persona. |
-| `ruta`, `resultado`, `codigo_error` | enums/códigos | Sin texto de PQRS, prompt, resumen, secreto o respuesta. |
-| `duracion_ms` | entero | Métrica permitida si se requiere. |
-| `dependencias_estado` | lista de códigos | No incluir valores sensibles. |
+Campos mínimos: `aprobado_por`, `texto_final_hash`, `fecha_aprobacion`, `radicado_id`, `borrador_id`. `aprobado_por` no vacío y el hash debe corresponder exactamente al texto aprobado. P1 registra la aprobación local, pero no envía ni entrega.
 
-## Entidades fuera de persistencia de esta API
+### EventoOperacional
 
-**AprobacionHumana** no se administra en el servicio P1. Un sistema futuro que libere respuestas deberá mantener `aprobado_por`, fecha y digest del texto final exacto, y validar la correspondencia inmediatamente antes de liberar. Sin esa referencia válida, bloquear. Esta definición no agrega endpoint de aprobación o envío a los contratos de esta característica.
+Solo `correlation_id`, `ruta`, `resultado`, `codigo_error`, `duracion_ms`, `estado_dependencias`. Sin texto, PII, resumen, prompt o secreto.
 
-## Relaciones y estados
+## Relaciones
 
 ```text
-SolicitudPQRS (efímera)
-  ├─> Clasificacion (efímera; revisión si baja confianza/incompleta/conflictiva)
-  └─> Retrieval de FragmentoRAG aprobado
-        └─> BorradorRespuesta (efímero; fundamentado o sin fundamento)
+Caso 1 ── 1..* Clasificacion
+Caso 1 ── 0..* BorradorRespuesta
+BorradorRespuesta 1 ── 0..* CitaFuente
+CitaFuente * ── 1 FuenteAprobada
+FuenteAprobada 1 ── 1..* FragmentoRAG
+BorradorRespuesta 1 ── 0..1 AprobacionHumana
 ```
 
-Estados de borrador:
+## Estados
 
 ```text
-inicio → fuentes verificadas → fundamentado + revisión humana
-       ↘ sin fuente pertinente → "sin fundamento" + revisión + bloqueado
-       ↘ dependencia/salida inválida → no_disponible/revision_requerida + bloqueado
+recibido → clasificado → borrador/revisión
+                          ↘ sin fundamento + revisión + bloqueado
+borrador → editado → aprobado_localmente
 ```
 
-No existe transición a `enviado` dentro de esta API. La revisión humana y la eventual aprobación viven en el flujo de operación externo.
+No existe transición a `enviado` en P1.
 
-## Invariantes de privacidad
+## Invariantes
 
-1. Únicos datos admitidos en GCS/RAG: FuenteAprobada, FragmentoRAG, manifiesto y vectores asociados.
-2. Ningún texto original, cliente, contrato, resumen, borrador, prompt completo o respuesta de un caso se escribe en logs, trazas o métricas.
-3. Ningún dato anterior se manda al cliente Gemini/Vertex; prueba automatizada con marcadores únicos debe comprobar los payloads.
-4. Los fixtures de evaluación son sintéticos; los logs de pruebas también omiten el contenido.
+1. Fuente aprobada y vigente antes de RAG.
+2. Todo borrador sin cita verificable es `sin fundamento`.
+3. Caso y RAG permanecen separados.
+4. Texto y PII no aparecen en logs.
+5. Datos sintéticos en evaluación.
+6. Registro real requiere las políticas pendientes de finalidad/acceso/retención/eliminación.

@@ -165,12 +165,19 @@ Examples of foundational tasks (adjust based on your project):
 Create implementation and test tasks for applicable constitutional
 requirements. PQRS response features MUST include tasks that verify:
 
-- Sending is blocked if `aprobado_por` is absent or not linked to the final
-  response.
-- Drafts carry a verifiable source; unsupported drafts become `sin fundamento`
-  and enter human review.
-- Personal PQRS content is not persisted in the RAG index or text logs.
-- Invalid AI output and unavailable services follow the specified safe fallback.
+- I: drafts cite exact verified fragments; unsupported drafts become
+  `sin fundamento` and enter human review.
+- II: RAG ingestion accepts only current/approved sources with provenance.
+- III: local and GCP implementations use identical business code/contracts,
+  differing only in provider/configuration.
+- IV: local acceptance evidence meets thresholds before any GCP deployment task.
+- V: sending is blocked if `aprobado_por` is absent or not linked to the exact
+  final response, and sensitive decisions require a human.
+- VI: personal PQRS content is absent from RAG/text logs; secrets are absent
+  from repo/artifacts; untrusted input and unavailable dependencies fail safely.
+- VII: task phases include deleting every resource created for the phase, not
+  just scale-to-zero; destruction scripts require explicit target/confirmation
+  and synthetic evidence only.
 
 ---
 

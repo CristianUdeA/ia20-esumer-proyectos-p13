@@ -40,23 +40,25 @@
 
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
-- Does the feature have an approved spec with traceable requirements and
-  acceptance criteria?
-- Are AI outputs advisory, with a human decision path for exceptions and
-  customer-facing actions?
-- Do AI, retrieval, calendar, network, and integration failures fail closed and
-  have a tested manual fallback?
-- Is every customer release blocked until `aprobado_por` is present and linked
-  to the exact final response?
-- Does every generated response draft cite a verifiable contract, tariff, or
-  regulatory source; otherwise is it marked `sin fundamento` and routed to
-  review?
-- Are personal PQRS data excluded from the RAG index and text logs?
+- I. Fundamentado: does every response draft cite exact verified fragments and
+  route unsupported claims to `sin fundamento` and human review?
+- II. Curaduría: does only current, approved, in-scope knowledge enter RAG, with
+  source and approval metadata?
+- III. Local primero: are phase 1 tests runnable locally and identical
+  business code/contracts reusable for GCP with provider changes only in config?
+- IV. Evaluación: are local acceptance goals evidenced and blocking GCP, including
+  classification ≥85 % and zero unsupported drafts sent?
+- V. Persona: is every sensitive decision human-controlled and every send
+  blocked unless `aprobado_por` is bound to the exact final text?
+- VI. Privacidad: are Ley 1581 constraints, text-log/RAG exclusions, secrets,
+  untrusted input isolation, and fail-safe behavior implemented and tested?
+- VII. Costo cero: is `delete_all` the documented teardown policy for every
+  phase resource, including databases and secrets, and is destruction protected
+  against unrelated targets and unconfirmed deletion?
 
 Any unmet gate MUST be resolved in the spec/design or documented as a
 constitution violation requiring owner approval before implementation proceeds.
-An exception MUST NOT waive the approval, source, or privacy requirements in
-Principles IV, V, and VI.
+An exception MUST NOT waive Principles I, IV, V, VI, or VII.
 
 ## Project Structure
 
