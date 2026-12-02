@@ -18,7 +18,7 @@ El ciclo operativo es exclusivamente **autorizar → desplegar → verificar →
 
 ## Contexto técnico
 
-- **Lenguaje/versión**: Python `>=3.11` según `pyproject.toml`; versión mínima e imagen de despliegue deben ser compatibles con el paquete aceptado.
+- **Lenguaje/versión**: Python 3.12 + uv (misma imagen de la 001); bash en Cloud Shell para `infra/`.
 - **Dependencias y perfiles fijados por alcance**: fase 1: FastAPI, Streamlit, Ollama y PostgreSQL + pgvector local mediante Docker Compose. Fase 2: los mismos FastAPI/Streamlit y contratos; Vertex AI con Gemini y `text-multilingual-embedding-002`, Cloud SQL PostgreSQL + pgvector y Secret Manager, con Cloud Run como destino.
 - **Almacenamiento**: PostgreSQL local puede alojar casos mínimos de fase 1 bajo sus políticas aprobadas y pgvector aloja solo conocimiento aprobado. En GCP, Cloud SQL se limita a fuentes RAG aprobadas y datos sintéticos efímeros de prueba; no se autoriza persistencia de casos personales de PQRS.
 - **Pruebas**: suite de contrato, unidad, integración local y evaluación de fase 1; para habilitar despliegue debe adjuntarse evidencia versionada que pase íntegramente la puerta anterior. Después se comparará el mismo corpus sintético local/GCP. Las pruebas cloud no establecen aceptación inicial.
@@ -100,7 +100,7 @@ specs/001-clasificar-y-redactar-local/
 ├── spec.md
 └── tasks.md
 
-src/pqrs_local/
+app/
 ├── adapters/                 # adaptadores heredados/stubs en el checkout actual
 ├── api/                      # rutas FastAPI existentes
 ├── domain/                   # modelos y enums
@@ -116,7 +116,7 @@ tests/
 ├── integration/
 └── unit/
 
-knowledge/
+insumos/base_conocimiento/
 insumos/
 docs/
 ```

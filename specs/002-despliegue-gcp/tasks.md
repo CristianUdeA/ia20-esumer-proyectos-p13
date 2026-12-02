@@ -42,7 +42,7 @@
 - [ ] T017 Verificar que FastAPI y Streamlit pasan salud e integración local por HTTP y registrar ambas versiones en `specs/002-despliegue-gcp/evidence/local-gate.md`.
 - [ ] T018 Crear una prueba ejecutable que rechace evidencia ausente, incompleta, de otra versión o con umbral fallido en `tests/unit/test_local_acceptance_gate.py`.
 - [ ] T019 Ejecutar `venv/Scripts/python.exe -m pytest -q tests/unit/test_local_acceptance_gate.py` y confirmar que falla hasta implementar la validador del gate local.
-- [ ] T020 Implementar el validador puro del gate local sin acceder a GCP ni proveedores remotos en `src/pqrs_local/gates/local_acceptance.py`.
+- [ ] T020 Implementar el validador puro del gate local sin acceder a GCP ni proveedores remotos en `app/servicios/evaluacion.py`.
 - [ ] T021 Ejecutar el validador y la prueba de gate local hasta obtener bloqueo cerrado ante cualquier condición incompleta en `tests/unit/test_local_acceptance_gate.py`.
 
 **Gate de salida**: toda tarea cloud permanece bloqueada hasta T009–T021, una decisión explícita de elegibilidad y evidencia versionada asociada al mismo paquete FastAPI/Streamlit.
@@ -52,12 +52,12 @@
 **Propósito**: preparar dobles y contratos antes de implementar adaptadores o infraestructura.
 
 - [ ] T022 [P] Ampliar `tests/conftest.py` con dobles bloqueantes de Vertex AI, Cloud SQL, embeddings, Secret Manager, Cloud Run y red, sin clientes ni credenciales reales.
-- [ ] T023 [P] Fijar un corpus sintético versionado de al menos 40 PQRS en `tests/evaluation/fixtures/` y excluir todo texto real, PII y secreto.
-- [ ] T024 [P] Crear fixtures sintéticos de fuentes aprobadas, vencidas, ausentes y no aprobadas en `tests/evaluation/fixtures/`.
-- [ ] T025 [P] Crear fixtures sintéticos de aprobación válida, aprobador ausente, aprobador ambiguo y texto final alterado en `tests/evaluation/fixtures/`.
+- [ ] T023 [P] Fijar un corpus sintético versionado de al menos 40 PQRS en `tests/evaluacion/fixtures/` y excluir todo texto real, PII y secreto.
+- [ ] T024 [P] Crear fixtures sintéticos de fuentes aprobadas, vencidas, ausentes y no aprobadas en `tests/evaluacion/fixtures/`.
+- [ ] T025 [P] Crear fixtures sintéticos de aprobación válida, aprobador ausente, aprobador ambiguo y texto final alterado en `tests/evaluacion/fixtures/`.
 - [ ] T026 [P] Escribir pruebas de configuración que rechacen perfil ausente, desconocido o incompleto en `tests/unit/test_profile_selection.py`.
 - [ ] T027 Ejecutar `venv/Scripts/python.exe -m pytest -q tests/unit/test_profile_selection.py` y confirmar la falla inicial por selector y adaptadores aún ausentes.
-- [ ] T028 [P] Escribir pruebas de equivalencia local/GCP sobre el mismo corpus sintético en `tests/integration/test_profile_equivalence.py`.
+- [ ] T028 [P] Escribir pruebas de equivalencia local/GCP sobre el mismo corpus sintético en `tests/integracion/test_profile_equivalence.py`.
 - [ ] T029 [P] Escribir pruebas de fallos seguros de proveedores, red, identidad y Secret Manager en `tests/unit/test_gcp_failures.py`.
 - [ ] T030 [P] Escribir pruebas de privacidad que detecten PII, texto de PQRS, secretos o credenciales en RAG, logs, artefactos y evidencia en `tests/unit/test_privacy_guards.py`.
 - [ ] T031 Ejecutar las pruebas fundacionales y confirmar fallas test-first antes de implementar interfaces GCP en `tests/unit/test_profile_selection.py`, `tests/unit/test_gcp_failures.py` y `tests/unit/test_privacy_guards.py`.
@@ -74,14 +74,14 @@
 
 - [ ] T032 [P] [US1] Escribir prueba de paquete que exige FastAPI, Streamlit, versión de contrato y evidencia local en `tests/unit/test_accepted_product.py`.
 - [ ] T033 [P] [US1] Escribir prueba que impida implementar o duplicar lógica de Streamlit/FastAPI desde fase 2 en `tests/unit/test_phase_scope.py`.
-- [ ] T034 [P] [US1] Escribir prueba de contrato HTTP contra `specs/001-clasificar-y-redactar-local/contracts/openapi.yaml` en `tests/contract/test_local_product_contract.py`.
-- [ ] T035 [US1] Ejecutar las pruebas US1 en `tests/unit/test_accepted_product.py`, `tests/unit/test_phase_scope.py` y `tests/contract/test_local_product_contract.py` y confirmar que fallan mientras el paquete aceptado no esté registrado como entrada inmutable.
+- [ ] T034 [P] [US1] Escribir prueba de contrato HTTP contra `specs/001-clasificar-y-redactar-local/contracts/openapi.yaml` en `tests/contrato/test_local_product_contract.py`.
+- [ ] T035 [US1] Ejecutar las pruebas US1 en `tests/unit/test_accepted_product.py`, `tests/unit/test_phase_scope.py` y `tests/contrato/test_local_product_contract.py` y confirmar que fallan mientras el paquete aceptado no esté registrado como entrada inmutable.
 
 ### Implementation for User Story 1
 
-- [ ] T036 [P] [US1] Implementar el descriptor de `ProductoLocalAceptado` con versiones, contrato y evidencia en `src/pqrs_local/domain/accepted_product.py`.
-- [ ] T037 [P] [US1] Implementar validación de continuidad de FastAPI/Streamlit y consumo HTTP de Streamlit contra FastAPI en `src/pqrs_local/services/accepted_product_validator.py`.
-- [ ] T038 [US1] Conectar el descriptor a la carga de perfil sin crear reglas o interfaz nueva en `src/pqrs_local/config.py`.
+- [ ] T036 [P] [US1] Implementar el descriptor de `ProductoLocalAceptado` con versiones, contrato y evidencia en `app/dominio/accepted_product.py`.
+- [ ] T037 [P] [US1] Implementar validación de continuidad de FastAPI/Streamlit y consumo HTTP de Streamlit contra FastAPI en `app/servicios/accepted_product_validator.py`.
+- [ ] T038 [US1] Conectar el descriptor a la carga de perfil sin crear reglas o interfaz nueva en `app/config.py`.
 - [ ] T039 [US1] Ejecutar las pruebas US1 y confirmar que un paquete incompleto o de otra versión permanece bloqueado en `tests/unit/test_accepted_product.py` y `tests/unit/test_phase_scope.py`.
 
 **Checkpoint US1**: solo un par FastAPI/Streamlit aceptado y versionado puede continuar; no se ejecuta GCP ni se crea infraestructura.
@@ -105,15 +105,15 @@
 
 ### Implementation for User Story 2
 
-- [ ] T048 [P] [US2] Implementar selección estricta de perfil y fallo cerrado sin fallback silencioso en `src/pqrs_local/config.py`.
-- [ ] T049 [P] [US2] Completar el adaptador Ollama local detrás de una interfaz reemplazable en `src/pqrs_local/adapters/ollama.py`.
-- [ ] T050 [P] [US2] Implementar el adaptador Vertex/Gemini con Gemini y payload sintético aprobado en `src/pqrs_local/adapters/vertex_ai.py`.
-- [ ] T051 [P] [US2] Implementar el adaptador de embeddings con `text-multilingual-embedding-002` y metadatos de modelo/dimensión en `src/pqrs_local/adapters/embeddings.py`.
-- [ ] T052 [P] [US2] Implementar el adaptador Cloud SQL PostgreSQL/pgvector limitado a conocimiento aprobado y datos sintéticos efímeros en `src/pqrs_local/adapters/cloud_sql.py`.
-- [ ] T053 [P] [US2] Implementar referencias de Secret Manager sin almacenar valores en código, Git, logs o imágenes en `src/pqrs_local/adapters/secrets.py`.
-- [ ] T054 [US2] Conectar la fábrica de perfiles a servicios existentes sin modificar clasificación, borrador, taxonomía o aprobación en `src/pqrs_local/services/profile.py`.
-- [ ] T055 [US2] Conservar citación, `sin fundamento`, revisión humana y aprobación exacta en `src/pqrs_local/services/drafting.py` y `src/pqrs_local/services/approval.py`.
-- [ ] T056 [US2] Ejecutar el corpus sintético local/GCP y registrar equivalencia sin comparar texto no determinista como fundamento para aflojar controles en `tests/integration/test_profile_equivalence.py`.
+- [ ] T048 [P] [US2] Implementar selección estricta de perfil y fallo cerrado sin fallback silencioso en `app/config.py`.
+- [ ] T049 [P] [US2] Completar el adaptador Ollama local detrás de una interfaz reemplazable en `app/adaptadores/llm_ollama.py`.
+- [ ] T050 [P] [US2] Implementar el adaptador Vertex/Gemini con Gemini y payload sintético aprobado en `app/adaptadores/llm_vertex.py`.
+- [ ] T051 [P] [US2] Implementar el adaptador de embeddings con `text-multilingual-embedding-002` y metadatos de modelo/dimensión en `app/adaptadores/emb_ollama.py`.
+- [ ] T052 [P] [US2] Implementar el adaptador Cloud SQL PostgreSQL/pgvector limitado a conocimiento aprobado y datos sintéticos efímeros en `app/adaptadores/db.py`.
+- [ ] T053 [P] [US2] Implementar referencias de Secret Manager sin almacenar valores en código, Git, logs o imágenes en `app/config.py`.
+- [ ] T054 [US2] Conectar la fábrica de perfiles a servicios existentes sin modificar clasificación, borrador, taxonomía o aprobación en `app/config.py`.
+- [ ] T055 [US2] Conservar citación, `sin fundamento`, revisión humana y aprobación exacta en `app/servicios/borrador.py` y `app/servicios/aprobacion.py`.
+- [ ] T056 [US2] Ejecutar el corpus sintético local/GCP y registrar equivalencia sin comparar texto no determinista como fundamento para aflojar controles en `tests/integracion/test_profile_equivalence.py`.
 - [ ] T057 [US2] Ejecutar las pruebas US2 y bloquear aceptación ante cualquier diferencia de contrato, cita, fundamento o aprobación en `tests/unit/test_profile_selection.py`, `tests/unit/test_grounding_parity.py` y `tests/unit/test_gcp_approval.py`.
 
 **Checkpoint US2**: GCP usa únicamente adaptadores/configuración y dobles aprobados; ninguna divergencia funcional puede liberar contenido o omitir aprobación.
@@ -132,17 +132,18 @@
 - [ ] T061 [P] [US3] Escribir pruebas de destroy con proyecto incorrecto, confirmación ambigua, allowlist incompleta y recurso ajeno en `tests/unit/test_destroy_guardrails.py`.
 - [ ] T062 [P] [US3] Escribir pruebas de parcial/missing en destroy: recurso ya inexistente, lista parcial y segunda ejecución convergente en `tests/unit/test_destroy_idempotency.py`.
 - [ ] T063 [P] [US3] Escribir pruebas exhaustivas de cobertura destructiva para Cloud Run, Cloud SQL, secretos/versiones, imágenes/artefactos, almacenamiento, redes, identidades y auxiliares en `tests/unit/test_destroy_allowlist.py`.
-- [ ] T064 [P] [US3] Escribir pruebas de terminación anticipada y limpieza de prueba/demo/fallo en `tests/integration/test_delete_all_lifecycle.py`.
+- [ ] T064 [P] [US3] Escribir pruebas de terminación anticipada y limpieza de prueba/demo/fallo en `tests/integracion/test_delete_all_lifecycle.py`.
 - [ ] T065 [P] [US3] Escribir pruebas de evidencia final que excluyan PII, texto real de PQRS, secretos, credenciales e imágenes en `tests/unit/test_retained_evidence.py`.
-- [ ] T066 [US3] Ejecutar las pruebas US3 en `tests/unit/test_cloud_authorization_gate.py`, `tests/unit/test_destroy_guardrails.py`, `tests/unit/test_destroy_idempotency.py` y `tests/integration/test_delete_all_lifecycle.py` y confirmar que fallan antes de existir scripts, allowlist, inventario o destrucción.
+- [ ] T066 [US3] Ejecutar las pruebas US3 en `tests/unit/test_cloud_authorization_gate.py`, `tests/unit/test_destroy_guardrails.py`, `tests/unit/test_destroy_idempotency.py` y `tests/integracion/test_delete_all_lifecycle.py` y confirmar que fallan antes de existir scripts, allowlist, inventario o destrucción.
 
 ### Implementation for User Story 3
 
-- [ ] T067 [P] [US3] Implementar el gate único de ejecución local/cloud con autorización separada y proyecto exacto en `src/pqrs_local/operations/authorization_gate.py`.
-- [ ] T068 [P] [US3] Implementar el registro de operación temporal y estado de ciclo en `src/pqrs_local/operations/operation_state.py`.
-- [ ] T069 [P] [US3] Implementar el modelo canónico de inventario y allowlist exhaustiva de recursos creados por fase en `src/pqrs_local/operations/resource_allowlist.py`.
-- [ ] T070 [P] [US3] Implementar confirmación inequívoca que vincule proyecto exacto y allowlist exacta antes de destruir en `src/pqrs_local/operations/destroy_confirmation.py`.
-- [ ] T071 [P] [US3] Implementar preflight que compare proyecto, autorización, inventario y propiedad inequívoca sin cambiar recursos en `src/pqrs_local/operations/destroy_preflight.py`.
+- [ ] T066b [US3] (ajuste del 1/12/2026) Escribir `infra/apagar.sh` (min 0 y Cloud SQL `activation-policy NEVER`; evidencia en `docs/informes/apagado.md`) y `infra/encender.sh` (Cloud SQL `ALWAYS` y `/salud` con reintentos) para dejar el servicio apagado entre la clase de nube y el Demo Day; `destruir.sh` se usa solo después del Demo Day.
+- [ ] T067 [P] [US3] Implementar el gate único de ejecución local/cloud con autorización separada y proyecto exacto en `infra/authorization_gate.py`.
+- [ ] T068 [P] [US3] Implementar el registro de operación temporal y estado de ciclo en `infra/operation_state.py`.
+- [ ] T069 [P] [US3] Implementar el modelo canónico de inventario y allowlist exhaustiva de recursos creados por fase en `infra/resource_allowlist.py`.
+- [ ] T070 [P] [US3] Implementar confirmación inequívoca que vincule proyecto exacto y allowlist exacta antes de destruir en `infra/destroy_confirmation.py`.
+- [ ] T071 [P] [US3] Implementar preflight que compare proyecto, autorización, inventario y propiedad inequívoca sin cambiar recursos en `infra/destroy_preflight.py`.
 - [ ] T072 [US3] Implementar el despliegue declarativo de los dos artefactos locales aceptados a Cloud Run en `infra/gcp/cloud_run.yaml`.
 - [ ] T073 [US3] Implementar la configuración de Cloud SQL PostgreSQL/pgvector limitada a conocimiento aprobado y datos sintéticos en `infra/gcp/cloud_sql.yaml`.
 - [ ] T074 [P] [US3] Implementar referencias de Secret Manager e IAM de mínimo privilegio en `infra/gcp/secrets-and-iam.yaml`.
@@ -151,7 +152,7 @@
 - [ ] T077 [US3] Crear un script destroy idempotente por proyecto exacto y allowlist que falle cerrado ante ambigüedad y cubra todos los tipos de recurso creados en `scripts/destroy_gcp.ps1`.
 - [ ] T078 [US3] Añadir manejo de fallo, interrupción y terminación anticipada que invoque destroy automáticamente y termine solo en `delete_all` en `scripts/destroy_gcp.ps1`.
 - [ ] T079 [US3] Implementar verificación posterior que confirme IDs ausentes, cero recursos facturables residuales y ausencia de cambios ajenos en `scripts/verify_destroy_gcp.ps1`.
-- [ ] T080 [US3] Ejecutar todas las pruebas US3 con dobles y verificar la convergencia de destroy repetido sin ejecutar GCP real en `tests/unit/test_destroy_guardrails.py`, `tests/unit/test_destroy_idempotency.py` y `tests/integration/test_delete_all_lifecycle.py`.
+- [ ] T080 [US3] Ejecutar todas las pruebas US3 con dobles y verificar la convergencia de destroy repetido sin ejecutar GCP real en `tests/unit/test_destroy_guardrails.py`, `tests/unit/test_destroy_idempotency.py` y `tests/integracion/test_delete_all_lifecycle.py`.
 
 **Checkpoint US3**: no queda ningún modo conservador, de apagado/encendido ni de preservación de datos; todo final termina en `delete_all`.
 
@@ -224,7 +225,7 @@
 ```text
 T032: package/product gate in tests/unit/test_accepted_product.py
 T033: scope guard in tests/unit/test_phase_scope.py
-T034: HTTP contract test in tests/contract/test_local_product_contract.py
+T034: HTTP contract test in tests/contrato/test_local_product_contract.py
 ```
 
 ## Parallel Example: US2
@@ -243,7 +244,7 @@ T046: exact approval in tests/unit/test_gcp_approval.py
 T061: destroy project/allowlist guardrails in tests/unit/test_destroy_guardrails.py
 T062: partial/missing destroy in tests/unit/test_destroy_idempotency.py
 T063: exhaustive resource coverage in tests/unit/test_destroy_allowlist.py
-T064: early-stop delete_all lifecycle in tests/integration/test_delete_all_lifecycle.py
+T064: early-stop delete_all lifecycle in tests/integracion/test_delete_all_lifecycle.py
 T065: retained synthetic evidence in tests/unit/test_retained_evidence.py
 ```
 

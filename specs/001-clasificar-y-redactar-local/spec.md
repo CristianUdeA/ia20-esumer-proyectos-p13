@@ -20,6 +20,16 @@ La interfaz local permite radicar casos sintéticos, consultar la bandeja y some
 
 La fase 2 integra en GCP el producto local aceptado, cambiando únicamente configuración y adaptadores. Vertex AI, Cloud SQL, Secret Manager, Cloud Run y el ciclo de destrucción de recursos pertenecen a `specs/002-despliegue-gcp/`; no son requisitos de ejecución de esta fase.
 
+## Clarifications
+
+### Session 2026-12-01 (decisiones del docente)
+
+- Q: ¿Con qué se clasifica (A5)? → A: Con un modelo de scikit-learn entrenado en Python (TF-IDF + regresión logística, con Naive Bayes como línea base), guardado con joblib en `app/models/v1/` junto a `metadata.json` (versión, clases, métrica) y servido por FastAPI en `POST /ml/clasificar`. Meta: precisión global ≥ 85 % en las ≥ 40 PQRS sintéticas, medida con partición fija. El LLM extrae los campos (cliente, contrato, resumen) y redacta el borrador; el tipo de PQRS lo decide el modelo y, si la confianza es < 0,70 o el modelo y el LLM discrepan, va a revisión. Justificación: el curso pide el modelo de ML en Python dentro de FastAPI.
+- Q: ¿Qué modelos de Ollama y qué dimensión? → A: `qwen2.5:3b` para el LLM y `bge-m3` (1024) para embeddings en local; `RAG_EMBED_DIM` parametriza la dimensión (768 en la nube con `text-multilingual-embedding-002`).
+- Q: ¿Dónde van las fuentes del RAG (B3)? → A: En `insumos/base_conocimiento/` (antes `knowledge/`), con su `manifest.json`. Si falta la base de conocimiento (contrato, tarifas, normativa), la ingesta se detiene y el equipo la suministra; no se inventan fuentes.
+- Q: ¿Versiones? → A: Python 3.12 con uv y PostgreSQL 16 + pgvector (imagen `pgvector/pgvector:pg16`).
+- Q: ¿Estructura? → A: La estándar del curso (sección «Estructura estándar de carpetas»): `src/pqrs_local/` pasa a `app/` por capas.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Clasificar una PQRS localmente (Priority: P1)
@@ -108,6 +118,7 @@ Una persona operadora usa Streamlit para radicar y revisar casos mediante la API
 - **FR-012**: Un borrador generado MUST ser consultivo y no enviarse automáticamente. Cualquier liberación a un cliente MUST bloquearse a menos que exista un `aprobado_por` no vacío, válido y vinculado inequívocamente al texto final exacto que se enviará.
 - **FR-013**: Ante salida inválida, datos insuficientes o contradictorios, baja confianza, ausencia de fuentes, indisponibilidad local o configuración insegura, el módulo MUST fallar de forma segura, indicar el motivo y ofrecer revisión manual sin inventar hechos, citas ni compromisos.
 - **FR-014**: La evaluación de aceptación MUST usar al menos 40 PQRS sintéticas etiquetadas, cubrir las cuatro clases de tipo y medir la precisión de clasificación sobre etiquetas de referencia. Los datos de evaluación MUST ser sintéticos o anonimizados de forma irreversible.
+- **FR-014b**: La clasificación del tipo MUST hacerse con el modelo de scikit-learn versionado en `app/models/v1/` y servido por FastAPI (`POST /ml/clasificar`, contrato con `tipo`, `confianza`, `version_modelo`), con precisión global ≥ 85 % en el set sintético; el entrenamiento es reproducible con `uv run pqrs entrenar` y no ocurre por petición.
 - **FR-015**: Los secretos y credenciales locales MUST permanecer fuera de Git, imágenes, artefactos, logs y resultados de prueba. Cualquier mecanismo usado por la fase 1 MUST leerlos desde variables de entorno protegidas o secretos administrados locales.
 - **FR-016**: Los registros mínimos necesarios para gestionar una PQRS MAY persistir en PostgreSQL bajo acceso controlado y con finalidad, retención y eliminación documentadas. Los datos del caso MUST estar separados del índice RAG y de los logs; la persistencia MUST NOT incluir datos que no sean necesarios para la operación aprobada.
 - **FR-017**: La fase 1 MUST iniciar, probar y evaluar FastAPI, Streamlit, Ollama y PostgreSQL + pgvector en local con Docker Compose, sin configurar, solicitar ni utilizar recursos o credenciales GCP.
@@ -158,3 +169,38 @@ Una persona operadora usa Streamlit para radicar y revisar casos mediante la API
 - La revisión humana precede cualquier decisión o comunicación sustantiva. El módulo prepara borradores y no incluye autorización autónoma para enviarlos.
 - Las 40 o más PQRS para evaluación son sintéticas, etiquetadas y representativas de las cuatro clases de tipo; el conjunto permite calcular precisión contra etiquetas de referencia.
 - Los datos del caso que sean necesarios para la operación permanecen temporales y separados del índice RAG y los registros de texto; no se aprueba una base persistente de casos en la fase 1.
+
+## Estructura estándar de carpetas (curso IA20, 29/11/2026)
+
+> Complemento del docente. Esta estructura es la del curso para todos los proyectos y **prevalece** sobre cualquier ruta de `plan.md` y `tasks.md`. Al implementar, si `plan.md` o `tasks.md` indican otra ruta, se sigue esta sección y la diferencia se registra en `research.md`.
+
+```text
+ia20-esumer-proyectos-p<N>/
+├── README.md · PROMPT_SPEC.md · .gitignore      # base obligatoria
+├── docs/ · insumos/                             # base obligatoria (insumos/base_conocimiento/ si hay RAG)
+├── pyproject.toml · uv.lock · .env.example      # bloque común
+├── docker-compose.yml · Dockerfile · .gcloudignore
+├── CLAUDE.md · .claude/ · .specify/ · specs/
+├── app/
+│   ├── config.py          # pydantic-settings; una sola variable RAG_PERFIL=local|gcp
+│   ├── cli.py             # ingestar · entrenar · evaluar · humo
+│   ├── api/               # FastAPI: main.py · seguridad.py (X-API-Key) · errores.py · rutas/ (/salud, /evaluar y las propias)
+│   ├── dominio/           # modelos · reglas · puertos.py (interfaces) · prompts; sin E/S
+│   ├── servicios/         # casos de uso
+│   ├── adaptadores/       # fabrica.py · db.py · llm_ollama.py · llm_vertex.py · emb_ollama.py · emb_vertex.py · los propios
+│   ├── front/             # Streamlit: inicio.py · cliente_api.py · pages/; solo habla con la API por API_URL
+│   └── models/vN/         # modelo + metadata.json
+├── sql/                   # esquema (y migraciones si las hay)
+├── tests/                 # unit/ · contrato/ · integracion/ · evaluacion/
+├── reportes/              # salidas de /evaluar (local y nube)
+└── infra/                 # humo.jsonl (001); scripts o runbook de despliegue (002)
+    docs/informes/despliegue/   # evidencia de la 002
+```
+
+Reglas: nombres de carpetas en español y minúscula; nada de `src/`; el front es Streamlit (no HTML + JS); la spec 002-despliegue-gcp solo agrega `infra/` y `docs/informes/despliegue/` y no cambia `app/`.
+
+**Ajustes para P13 (aplicados en plan.md, tasks.md y contratos el 1/12/2026):**
+- `src/pqrs_local/` pasa a `app/` por capas: `api/` → `api/rutas/`; `domain/` → `dominio/`; `services/` → `servicios/`; `adapters/` → `adaptadores/` (`llm_ollama`, `emb_ollama`, `db`, `llm_vertex`); `ui/` → `front/`; `migrations/` → `sql/`; `operations/` → `infra/` (solo 002).
+- `knowledge/` pasa a `insumos/base_conocimiento/`. El modelo de clasificación va en `app/models/v1/`.
+- Pruebas: `contract/` → `contrato/`, `integration/` → `integracion/`, `evaluation/` → `evaluacion/`.
+- Nota: P13 es el mismo proyecto que P3 (PQRS) en otro repositorio; si el docente decide unificarlos, esta spec se integra con la de P3.
