@@ -5,7 +5,7 @@ Esta guía describe validación prevista. No ejecuta código ni servicios.
 ## Prerrequisitos
 
 - Docker Desktop/Engine con Docker Compose.
-- Python 3.11+ y `uv` o entorno virtual equivalente.
+- Python 3.12 + uv y `uv` o entorno virtual equivalente.
 - Ollama ejecutándose localmente.
 - PostgreSQL con extensión pgvector.
 - Streamlit.

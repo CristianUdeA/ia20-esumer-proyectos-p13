@@ -19,11 +19,11 @@ P1 es una aplicación local formada por FastAPI, Streamlit, Ollama y PostgreSQL 
 
 ## Contexto técnico
 
-- **Lenguaje/versión**: Python 3.11+.
+- **Lenguaje/versión**: Python 3.12 + uv.
 - **Dependencias principales**: FastAPI, Pydantic, HTTPX/pytest, Streamlit, cliente Ollama local, SQLAlchemy o adaptador PostgreSQL ligero, pgvector, Docker Compose.
-- **Clasificación**: motor local configurable. La elección final y su calibración quedan sujetas a las 40+ PQRS sintéticas; no usar una precisión simulada como aceptación.
-- **Generación/embeddings**: Ollama local para LLM y embeddings; configuración y modelos fuera de contratos.
-- **Almacenamiento**: PostgreSQL local para casos mínimos y metadatos; pgvector para fragmentos de fuentes aprobadas. Los casos y el RAG deben tener esquemas, tablas o esquemas físicos separados.
+- **Clasificación**: scikit-learn (TF-IDF + regresión logística; Naive Bayes como línea base) entrenado en Python con `uv run pqrs entrenar`, guardado con joblib en `app/models/v1/` con `metadata.json` y servido por FastAPI en `POST /ml/clasificar`. Meta: precisión global ≥ 85 % en ≥ 40 PQRS sintéticas con partición fija; no se usa precisión simulada.
+- **Generación/embeddings**: Ollama `qwen2.5:3b` (LLM, temperatura ≤ 0,2) y `bge-m3` (1024) en local; `RAG_EMBED_DIM` parametriza la dimensión (768 con `text-multilingual-embedding-002` en la 002).
+- **Almacenamiento**: PostgreSQL 16 + pgvector (imagen `pgvector/pgvector:pg16`) para casos mínimos y metadatos; pgvector para fragmentos de fuentes aprobadas. Los casos y el RAG deben tener esquemas, tablas o esquemas físicos separados.
 - **Pruebas**: pytest y TestClient/HTTPX; fixtures sintéticos; dobles para Ollama/PostgreSQL solo donde permitan pruebas unitarias sin ocultar integración; Compose para integración local.
 - **Plataforma destino**: equipo local con Docker Compose.
 - **Tipo de proyecto**: aplicación web local de API + interfaz.
@@ -61,7 +61,7 @@ Incluye las siete comprobaciones de la Constitución v2.0.0:
 
 ## Estructura del proyecto
 
-El repositorio tiene una implementación parcial y sus artefactos. No hay Docker Compose, Streamlit ni pgvector implementados todavía. El código existente contiene adaptadores/cloud-names heredados y debe alinearse en implementación futura, sin modificar esos proveedores por este plan.
+El repositorio tiene una implementación parcial en `src/pqrs_local/` que se moverá a `app/` al implementar. No hay Docker Compose, Streamlit ni pgvector implementados todavía. El código existente contiene adaptadores/cloud-names heredados y debe alinearse en implementación futura, sin modificar esos proveedores por este plan.
 
 ```text
 specs/001-clasificar-y-redactar-local/
@@ -73,7 +73,7 @@ specs/001-clasificar-y-redactar-local/
 ├── contracts/openapi.yaml
 └── tasks.md
 
-src/pqrs_local/
+app/
 ├── main.py                 # FastAPI parcial
 ├── config.py               # configuración parcial heredada; debe alinearse a servicios locales
 ├── api/                    # rutas FastAPI parciales
@@ -88,20 +88,24 @@ tests/
 └── evaluation/fixtures/
 ```
 
-**Estructura prevista al implementar**:
+**Estructura prevista al implementar** (estándar del curso, 1/12/2026):
 
 ```text
-src/pqrs_local/
-├── api/                    # OpenAPI HTTP
-├── domain/                 # entidades y enums
-├── services/               # clasificación, casos, RAG, drafting, approval
-├── adapters/               # Ollama, PostgreSQL/pgvector
-├── ui/                     # aplicación Streamlit
-└── observability/          # metadatos redactados
-
-docker-compose.yml          # FastAPI, Streamlit, Ollama, PostgreSQL/pgvector
-tests/                      # contract/unit/integration/evaluation
-knowledge/                  # fuentes aprobadas fuera del código y sin PII
+app/
+├── config.py              # pydantic-settings; RAG_PERFIL=local|gcp, RAG_EMBED_DIM, API_URL, PORT
+├── cli.py                 # ingestar · entrenar · evaluar · humo
+├── api/                   # main.py · seguridad.py (X-API-Key) · errores.py · rutas/ (salud, pqrs, ml, evaluar)
+├── dominio/               # modelos · reglas · politica_borrador · puertos.py · prompts
+├── servicios/             # clasificacion · borrador · rag · aprobacion · seguridad_entrada · privacidad · evaluacion
+├── adaptadores/           # fabrica.py · db.py · db_vectores.py · llm_ollama.py · emb_ollama.py · llm_vertex.py · emb_vertex.py
+├── front/                 # Streamlit: inicio.py · cliente_api.py · pages/ (radicar, bandeja, revisión)
+└── models/v1/             # clasificador scikit-learn (joblib) + metadata.json
+sql/                       # esquema: casos y RAG separados; CREATE EXTENSION IF NOT EXISTS vector
+tests/                     # unit/ · contrato/ · integracion/ · evaluacion/
+reportes/                  # salidas de /evaluar
+infra/                     # humo.jsonl (001); scripts de la 002
+insumos/base_conocimiento/ # fuentes aprobadas + manifest.json (sin PII)
+docker-compose.yml · Dockerfile · .gcloudignore · .env.example · pyproject.toml · uv.lock
 ```
 
 **Estado de implementación**: parcial. Existe FastAPI/modelos/pruebas iniciales y stubs, pero no se verificó el arranque completo ni la infraestructura local. No existe Streamlit, Docker Compose ni persistencia PostgreSQL/pgvector confirmada en el repositorio. Este plan no ejecuta ni modifica código.
@@ -130,7 +134,7 @@ Antes de implementar o evaluar:
 - Aprobación formal de la spec y de la persona responsable.
 - Taxonomía oficial de categoría y urgencia.
 - Corpus final de al menos 40 PQRS sintéticas y datos de referencia.
-- Confirmación de modelos Ollama de clasificación/generación/embedding y una dimensión compatible con pgvector.
+- ~~Confirmación de modelos~~ Cerrado el 1/12/2026: `qwen2.5:3b`, `bge-m3` (1024) y clasificador scikit-learn en `app/models/v1/`.
 - Decisión explícita de finalidad, acceso y retención/eliminación para datos reales; la duración legal o de negocio no se inventa.
 - Instalación de Docker Compose, PostgreSQL+pgvector, Ollama y Streamlit.
 

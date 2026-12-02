@@ -22,6 +22,13 @@ El perfil GCP puede sustituir proveedores mediante configuración (`RAG_PERFIL=g
 
 El ciclo requerido es **autorizar por separado → desplegar → verificar → destruir → verificar destrucción**. No se define apagado/encendido reversible ni se conservan bases de datos, secretos u otros recursos GCP para un uso posterior. Después de cada prueba o demostración, el estado requerido es `delete_all`: se eliminan todos los recursos creados por fase 002, sean o no facturables. Solo se conserva evidencia sintética, local y libre de secretos. Esta especificación no concede autorización para usar GCP ni ejecutar operaciones reales.
 
+## Clarifications
+
+### Session 2026-12-01 (decisión del docente)
+
+- Q: ¿Destruir todo después de cada prueba o apagar? → A: **Apagar** entre la clase de nube y el Demo Day: Cloud Run con mínimo 0 instancias y Cloud SQL con `activation-policy NEVER` (solo se cobra el almacenamiento), con scripts `infra/apagar.sh` y `infra/encender.sh` idempotentes. La destrucción completa (`delete_all`, con la allowlist exacta de FR-014) se hace **después del Demo Day**, con el docente. Esta decisión prevalece sobre FR-013 y CC-007 en lo que se contradigan.
+- Q: ¿Cómo se despliega? → A: Con scripts en `infra/` (`preparar.sh` con presupuesto de 10 USD antes que recursos, `desplegar.sh`, `verificar.sh` con `infra/humo.jsonl`, `apagar.sh`, `encender.sh` y `destruir.sh`), dos servicios de Cloud Run con la misma imagen (API FastAPI y front Streamlit con `API_URL`), Cloud SQL PostgreSQL 16 + pgvector, Vertex AI y Secret Manager. El docente los revisa y los ejecuta en Cloud Shell; el agente no ejecuta `gcloud`.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Admitir solo un producto local aceptado (Priority: P1)
@@ -100,7 +107,7 @@ Una persona autorizada realiza una prueba o demostración temporal en GCP y elim
 - **FR-010**: Toda liberación de respuesta MUST exigir `aprobado_por` no vacío y válido, vinculado inequívocamente al texto final exacto inmediatamente antes de liberarlo. Sin aprobación válida o si el texto difiere, MUST bloquearse. Ningún adaptador, proveedor, reintento o ruta administrativa puede eludir esta regla.
 - **FR-011**: La integración MUST comprobar con los mismos casos sintéticos y contratos la equivalencia del comportamiento local y GCP, incluidos clasificación, citas, `sin fundamento`, revisión y controles de aprobación. Cualquier diferencia de negocio MUST bloquear la aceptación de fase 002.
 - **FR-012**: Toda ejecución real de GCP MUST requerir autorización separada, explícita y vigente, además de superar la puerta local. Esta especificación no autoriza crear, desplegar, modificar ni destruir recursos cloud.
-- **FR-013**: El ciclo operativo MUST ser desplegar, verificar y destruir; MUST NOT ofrecer apagado/encendido reversible como sustituto de destrucción ni retener una base de datos, secreto u otro recurso para un uso futuro. Cada prueba/demo y toda terminación anticipada MUST concluir en `delete_all`.
+- **FR-013** (ajustado el 1/12/2026: entre la clase de nube y el Demo Day el servicio queda apagado con `infra/apagar.sh`; la destrucción va después del Demo Day): El ciclo operativo MUST ser desplegar, verificar y destruir; MUST NOT ofrecer apagado/encendido reversible como sustituto de destrucción ni retener una base de datos, secreto u otro recurso para un uso futuro. Cada prueba/demo y toda terminación anticipada MUST concluir en `delete_all`.
 - **FR-014**: `destroy` MUST requerir confirmación clara que identifique el proyecto GCP exacto y una allowlist exhaustiva de identificadores exactos de los recursos creados por fase 002 que puede eliminar. MUST fallar cerrado ante ausencia, ambigüedad, discrepancia o recurso fuera de esa lista; MUST NOT afectar el proyecto ni recursos ajenos.
 - **FR-015**: `destroy` MUST ser idempotente y eliminar todos los recursos creados por fase 002, facturables o no, incluyendo como mínimo Cloud Run, Cloud SQL, Secret Manager y sus secretos/versiones, artefactos e imágenes, almacenamiento, redes, identidades y recursos auxiliares creados. La verificación posterior MUST confirmar que no quedan recursos de fase 002 y que no cambió ningún recurso fuera de la allowlist.
 - **FR-016**: Después de destruir, el único resultado conservable MUST ser evidencia sintética almacenada localmente, sin texto personal, secretos, credenciales ni artefactos cloud residuales. La evidencia de destrucción MUST ser verificable sin almacenar los valores de secretos o datos personales.
@@ -144,3 +151,34 @@ Una persona autorizada realiza una prueba o demostración temporal en GCP y elim
 - Los recursos previos o compartidos del proyecto GCP no son propiedad de fase 002 y nunca se eliminan. La allowlist identifica de forma inequívoca, para cada operación, solo los recursos creados por esta fase.
 - No se asume autorización para desplegar en GCP. Cualquier ejecución real exige autorización separada antes de crear recursos y termina con destrucción completa, aunque falle la prueba.
 - Los datos y reportes retenidos para aceptación y auditoría son sintéticos, locales y no incluyen texto real de PQRS, datos personales, secretos ni credenciales.
+
+## Estructura estándar de carpetas (curso IA20, 29/11/2026)
+
+> Complemento del docente. Esta estructura es la del curso para todos los proyectos y **prevalece** sobre cualquier ruta de `plan.md` y `tasks.md`. Al implementar, si `plan.md` o `tasks.md` indican otra ruta, se sigue esta sección y la diferencia se registra en `research.md`.
+
+```text
+ia20-esumer-proyectos-p<N>/
+├── README.md · PROMPT_SPEC.md · .gitignore      # base obligatoria
+├── docs/ · insumos/                             # base obligatoria (insumos/base_conocimiento/ si hay RAG)
+├── pyproject.toml · uv.lock · .env.example      # bloque común
+├── docker-compose.yml · Dockerfile · .gcloudignore
+├── CLAUDE.md · .claude/ · .specify/ · specs/
+├── app/
+│   ├── config.py          # pydantic-settings; una sola variable RAG_PERFIL=local|gcp
+│   ├── cli.py             # ingestar · entrenar · evaluar · humo
+│   ├── api/               # FastAPI: main.py · seguridad.py (X-API-Key) · errores.py · rutas/ (/salud, /evaluar y las propias)
+│   ├── dominio/           # modelos · reglas · puertos.py (interfaces) · prompts; sin E/S
+│   ├── servicios/         # casos de uso
+│   ├── adaptadores/       # fabrica.py · db.py · llm_ollama.py · llm_vertex.py · emb_ollama.py · emb_vertex.py · los propios
+│   ├── front/             # Streamlit: inicio.py · cliente_api.py · pages/; solo habla con la API por API_URL
+│   └── models/vN/         # modelo + metadata.json
+├── sql/                   # esquema (y migraciones si las hay)
+├── tests/                 # unit/ · contrato/ · integracion/ · evaluacion/
+├── reportes/              # salidas de /evaluar (local y nube)
+└── infra/                 # humo.jsonl (001); scripts o runbook de despliegue (002)
+    docs/informes/despliegue/   # evidencia de la 002
+```
+
+Reglas: nombres de carpetas en español y minúscula; nada de `src/`; el front es Streamlit (no HTML + JS); la spec 002-despliegue-gcp solo agrega `infra/` y `docs/informes/despliegue/` y no cambia `app/`.
+
+**Ajustes para P13 en esta spec (1/12/2026):** `src/pqrs_local/operations/` pasa a `infra/` como scripts de bash más su lógica de verificación; la evidencia va en `docs/informes/despliegue.md` y `docs/informes/apagado.md`.
