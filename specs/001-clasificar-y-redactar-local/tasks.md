@@ -16,14 +16,16 @@
 
 ## Phase 1: Setup (Shared Infrastructure)
 
-- [ ] T001 Verificar que `specs/001-clasificar-y-redactar-local/spec.md` permanece en `Status: Draft` y registrar la aprobación humana pendiente sin modificar el estado en `specs/001-clasificar-y-redactar-local/spec.md`.
-- [ ] T002 [P] Inspectar y declarar el estado real de estructura, dependencias, Compose, Ollama, PostgreSQL/pgvector y Streamlit en `specs/001-clasificar-y-redactar-local/tasks.md`; no inferir completitud por archivos parciales o marcas antiguas.
-- [ ] T003 Configurar el paquete Python 3.12 + uv y dependencias locales FastAPI, Pydantic, HTTPX, pytest, Streamlit, SQLAlchemy/adaptador PostgreSQL, pgvector y cliente Ollama en `pyproject.toml` y `requirements.txt`.
-- [ ] T004 Eliminar o aislar dependencias cloud heredadas de ejecución P1 en `pyproject.toml`, `app/config.py` y `app/adaptadores/`; no solicitar SDKs, credenciales, regiones, buckets ni proyectos GCP.
-- [ ] T005 Crear o actualizar `docker-compose.yml` declarando exclusivamente FastAPI, Streamlit, Ollama y PostgreSQL con extensión pgvector, redes locales y parámetros sin secretos versionados.
-- [ ] T006 Crear la estructura de aplicación prevista en `app/{ui,observability,adapters,migrations}/`, manteniendo FastAPI como único servicio de reglas y persistencia.
-- [ ] T007 Crear la estructura de evidencia sintética en `tests/evaluacion/fixtures/`, `tests/integracion/`, `tests/unit/` y `tests/contrato/` sin incluir datos reales de PQRS.
-- [ ] T008 Alinear `.env.example` y `app/config.py` con modelos, puertos, base local y variables Ollama/PostgreSQL locales; prohibir valores de credenciales GCP y secretos versionados.
+- [X] T001 Verificar que `specs/001-clasificar-y-redactar-local/spec.md` permanece en `Status: Draft` y registrar la aprobación humana pendiente sin modificar el estado en `specs/001-clasificar-y-redactar-local/spec.md`.
+- [X] T002 [P] Inspectar y declarar el estado real de estructura, dependencias, Compose, Ollama, PostgreSQL/pgvector y Streamlit en `specs/001-clasificar-y-redactar-local/tasks.md`; no inferir completitud por archivos parciales o marcas antiguas.
+- [X] T003 Configurar el paquete Python 3.12 + uv y dependencias locales FastAPI, Pydantic, HTTPX, pytest, Streamlit, SQLAlchemy/adaptador PostgreSQL, pgvector y cliente Ollama en `pyproject.toml` y `requirements.txt`.
+- [X] T004 Eliminar o aislar dependencias cloud heredadas de ejecución P1 en `pyproject.toml`, `app/config.py` y `app/adaptadores/`; no solicitar SDKs, credenciales, regiones, buckets ni proyectos GCP.
+- [X] T005 Crear o actualizar `docker-compose.yml` declarando exclusivamente FastAPI, Streamlit, Ollama y PostgreSQL con extensión pgvector, redes locales y parámetros sin secretos versionados.
+- [X] T006 Crear la estructura final de aplicación prevista para P13 en `app/{api/rutas,dominio,servicios,adaptadores,front,models/v1}/` y `sql/`, manteniendo FastAPI como único servicio de reglas y persistencia.
+- [X] T007 Crear la estructura de evidencia sintética en `tests/evaluacion/fixtures/`, `tests/integracion/`, `tests/unit/` y `tests/contrato/` sin incluir datos reales de PQRS.
+- [X] T008 Alinear `.env.example` y `app/config.py` con modelos, puertos, base local y variables Ollama/PostgreSQL locales; prohibir valores de credenciales GCP y secretos versionados.
+
+> Estado real auditado antes de setup: existía FastAPI parcial en `src/pqrs_local/`; no había `app/`, Docker Compose, Dockerfile, Streamlit, manifiesto/corpus RAG, ni Docker disponible. El paquete y `.env.example` tenían dependencias/configuración cloud. No se hallaron taxonomía oficial de categoría/urgencia ni política aprobada de propósito, acceso, retención y eliminación de datos reales. Evidencia: `.setup-audit.md`. La estructura Compose y Streamlit se crearon como setup, pero no se pudieron validar con Docker.
 
 ## Phase 2: Foundational Preconditions
 

@@ -1,0 +1,60 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: pqrs
+      POSTGRES_USER: pqrs
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the local environment}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pqrs -d pqrs"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [local]
+
+  ollama:
+    image: ollama/ollama:latest
+    ports:
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    networks: [local]
+
+  fastapi:
+    build: .
+    command: ["uvicorn", "pqrs_local.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      OLLAMA_BASE_URL: http://ollama:11434
+      DATABASE_URL: postgresql+psycopg://pqrs:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the local environment}@postgres:5432/pqrs
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ollama:
+        condition: service_started
+    networks: [local]
+
+  streamlit:
+    build: .
+    command: ["streamlit", "run", "app/front/inicio.py", "--server.address=0.0.0.0", "--server.port=8501"]
+    environment:
+      API_URL: http://fastapi:8000
+    ports:
+      - "127.0.0.1:8501:8501"
+    depends_on:
+      fastapi:
+        condition: service_started
+    networks: [local]
+
+networks:
+  local:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  ollama_data:

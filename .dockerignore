@@ -1,0 +1,13 @@
+.git/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.log*
+.env*
+coverage/
+.pytest_cache/
+tests/
+specs/
+insumos/
+knowledge/

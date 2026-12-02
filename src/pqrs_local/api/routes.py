@@ -31,11 +31,12 @@ def borrador(request: BorradorRequest) -> BorradorResponse:
 @router.get("/salud", response_model=SaludResponse)
 def salud() -> SaludResponse:
     return SaludResponse(
-        status="ok",
+        status="degraded",
         components={
-            "api": "ready",
-            "rag": "not_configured",
-            "vertex": "not_configured",
+            "fastapi": "ready",
+            "ollama": "not_configured",
+            "postgres": "not_configured",
+            "pgvector": "not_configured",
         },
     )
 

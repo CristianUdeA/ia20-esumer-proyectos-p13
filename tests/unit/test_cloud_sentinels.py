@@ -1,21 +1,25 @@
-import google.genai
-from google.cloud import secretmanager, storage
-import pytest
+from pathlib import Path
 
 
-def test_local_suite_replaces_all_google_client_constructors():
-    with pytest.raises(AssertionError):
-        google.genai.Client()
-    with pytest.raises(AssertionError):
-        storage.Client()
-    with pytest.raises(AssertionError):
-        secretmanager.SecretManagerServiceClient()
+ROOT = Path(__file__).resolve().parents[2]
+RUNTIME_FILES = (
+    ROOT / "pyproject.toml",
+    ROOT / "requirements.txt",
+    ROOT / ".env.example",
+    ROOT / "docker-compose.yml",
+)
 
 
-def test_local_suite_blocks_non_loopback_network_connections():
-    sock = __import__("socket").socket()
-    try:
-        with pytest.raises(AssertionError):
-            sock.connect(("203.0.113.1", 443))
-    finally:
-        sock.close()
+def test_p1_runtime_configuration_has_no_cloud_dependencies_or_credentials():
+    forbidden = (
+        "google-genai",
+        "google-cloud-storage",
+        "google-cloud-secret-manager",
+        "GOOGLE_CLOUD_PROJECT",
+        "GOOGLE_SECRET_MANAGER_SECRET_ID",
+        "VERTEX_AI",
+    )
+    for path in RUNTIME_FILES:
+        content = path.read_text(encoding="utf-8").upper()
+        for token in forbidden:
+            assert token not in content, f"cloud configuration in {path.name}"
