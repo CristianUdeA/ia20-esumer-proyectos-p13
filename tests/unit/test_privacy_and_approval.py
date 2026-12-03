@@ -1,5 +1,5 @@
-import hashlib
 import logging
+import hashlib
 
 import pytest
 
@@ -26,12 +26,31 @@ def test_customer_text_is_not_written_to_application_logs(caplog):
     assert marker not in caplog.text
 
 
+def test_operational_logger_accepts_only_allowlisted_metadata(caplog):
+    from app.servicios.privacidad import log_operational_event
+
+    with caplog.at_level(logging.INFO):
+        log_operational_event(
+            correlation_id="synthetic-correlation-id",
+            route="/clasificar",
+            result="blocked",
+            code="review_required",
+            duration_ms=8,
+            dependency_state="ollama_unavailable",
+        )
+
+    assert "synthetic-correlation-id" in caplog.text
+    assert "texto_pqrs" not in caplog.text
+
+
 @pytest.mark.parametrize(
     ("approved_by", "approved_digest", "final_text"),
     [
         ("", hashlib.sha256(b"respuesta").hexdigest(), "respuesta"),
         (None, hashlib.sha256(b"respuesta").hexdigest(), "respuesta"),
         ("Revisor", hashlib.sha256(b"otra").hexdigest(), "respuesta"),
+        ("Revisor A, Revisor B", hashlib.sha256(b"respuesta").hexdigest(), "respuesta"),
+        ("Revisor", "not-a-digest", "respuesta"),
     ],
 )
 def test_release_is_blocked_without_unambiguous_exact_text_approval(

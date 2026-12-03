@@ -25,7 +25,7 @@
 - [X] T007 Crear la estructura de evidencia sintética en `tests/evaluacion/fixtures/`, `tests/integracion/`, `tests/unit/` y `tests/contrato/` sin incluir datos reales de PQRS.
 - [X] T008 Alinear `.env.example` y `app/config.py` con modelos, puertos, base local y variables Ollama/PostgreSQL locales; prohibir valores de credenciales GCP y secretos versionados.
 
-> Estado real auditado antes de setup: existía FastAPI parcial en `src/pqrs_local/`; no había `app/`, Docker Compose, Dockerfile, Streamlit, manifiesto/corpus RAG, ni Docker disponible. El paquete y `.env.example` tenían dependencias/configuración cloud. No se hallaron taxonomía oficial de categoría/urgencia ni política aprobada de propósito, acceso, retención y eliminación de datos reales. Evidencia: `.setup-audit.md`. La estructura Compose y Streamlit se crearon como setup, pero no se pudieron validar con Docker.
+> Estado real auditado antes de setup: existía FastAPI parcial en `src/pqrs_local/`; no había `app/`, Docker Compose, Dockerfile, Streamlit, manifiesto/corpus RAG, ni Docker disponible. El paquete y `.env.example` tenían dependencias/configuración cloud. No se hallaron taxonomía oficial de categoría/urgencia ni política aprobada de propósito, acceso, retención y eliminación de datos reales. La estructura Compose y Streamlit se crearon como setup, pero no se pudieron validar con Docker. La persistencia de casos reales, la curaduría RAG y la aprobación formal permanecen bloqueadas.
 
 ## Phase 2: Foundational Preconditions
 
@@ -34,17 +34,17 @@
 - [ ] T009 Registrar en `specs/001-clasificar-y-redactar-local/plan.md` o en evidencia local aprobada la taxonomía oficial de categoría y urgencia antes de configurar valores aceptados.
 - [ ] T010 Definir y versionar el modelo Ollama de clasificación/generación y el modelo/dimensión de embeddings compatibles con pgvector; registrar el identificador sin secretos en `specs/001-clasificar-y-redactar-local/research.md`.
 - [ ] T011 Aprobar y versionar el manifiesto de fuentes en `insumos/base_conocimiento/manifest.json`, incluyendo `source_id`, título, tipo, versión, vigencia, ubicación, estado `aprobada` y firma/revisor humano.
-- [ ] T012 Crear el corpus final sintético de al menos 40 casos y sus etiquetas en `tests/evaluacion/fixtures/pqrs_acceptance_40.csv`; cubrir exactamente los cuatro tipos y verificar que no contiene texto real.
+- [X] T012 Crear el corpus final sintético de al menos 40 casos y sus etiquetas en `tests/evaluacion/fixtures/pqrs_acceptance_40.csv`; cubrir exactamente los cuatro tipos y verificar que no contiene texto real.
 - [ ] T013 Documentar finalidad, acceso mínimo por rol, retención y eliminación para registros reales en `specs/001-clasificar-y-redactar-local/data-model.md` antes de habilitar persistencia de texto real.
 - [ ] T014 Diseñar migraciones SQL separadas para `casos` y `rag`/`pgvector` en `sql/` y probar aislamiento físico/lógico de texto de casos y fragmentos aprobados.
 - [ ] T015 Implementar un marco base de migración/revisión y la primera migración bloqueante en `sql/` que cree tablas mínimas con campos de la data model, sin retención inventada ni datos reales.
 - [ ] T016 Implementar un adaptador local PostgreSQL reemplazable y configuración de conexión protegida en `app/adaptadores/db.py`, sin texto de caso ni credenciales en logs.
-- [ ] T017 Implementar el adaptador Ollama reemplazable para generación y embeddings en `app/adaptadores/llm_ollama.py`, con salida inválida y dependencia caída como fallos seguros.
+- [X] T017 Implementar el adaptador Ollama reemplazable para generación y embeddings en `app/adaptadores/llm_ollama.py`, con salida inválida y dependencia caída como fallos seguros.
 - [ ] T018 Crear un adaptador pgvector local para índice RAG separado en `app/adaptadores/db_vectores.py`; confirmar dimensión, fuente aprobada y metadatos verificables.
-- [ ] T019 [P] Implementar observabilidad mínima en `app/servicios/privacidad.py` con solo `correlation_id`, ruta, resultado, código, duración y estado de dependencias.
-- [ ] T020 [P] Añadir guardas centralizadas de entrada no confiable en `app/servicios/seguridad_entrada.py`, aislando texto, marcadores de inyección y datos personales de instrucciones y logs.
+- [X] T019 [P] Implementar observabilidad mínima en `app/servicios/privacidad.py` con solo `correlation_id`, ruta, resultado, código, duración y estado de dependencias.
+- [X] T020 [P] Añadir guardas centralizadas de entrada no confiable en `app/servicios/seguridad_entrada.py`, aislando texto, marcadores de inyección y datos personales de instrucciones y logs.
 - [ ] T021 Validar `docker compose config` en `quickstart.md` y hacer que falle ante variables, credenciales o referencias GCP.
-- [ ] T022 Ejecutar la instalación local reproducible de `pyproject.toml` y confirmar que la colección pytest no requiere GCP ni credenciales cloud.
+- [X] T022 Ejecutar la instalación local reproducible de `pyproject.toml` y confirmar que la colección pytest no requiere GCP ni credenciales cloud.
 
 **Checkpoint**: ninguna historia puede implementar hasta que estén aprobadas la taxonomía, el manifiesto, el corpus sintético, el entorno local y las políticas de caso.
 
@@ -54,19 +54,19 @@
 
 - [ ] T023 [P] [US1] Actualizar `tests/contrato/test_clasificar.py` para validar el contrato OpenAPI completo de `POST /clasificar`, enums reales, nulos, confianza [0,1], datos ausentes y revisión.
 - [ ] T024 [P] [US1] Añadir a `tests/contrato/test_clasificar.py` casos de JSON inválido, confianza ausente, confianza <0,70, contradicción, texto vacío y taxonomía desconocida con resultado de revisión.
-- [ ] T025 [P] [US1] Convertir `tests/evaluacion/test_acceptance_40.py` en gate real de ≥40 filas sintéticas, cobertura de cuatro tipos y precisión global ≥85 % contra el código evaluado.
+- [X] T025 [P] [US1] Convertir `tests/evaluacion/test_acceptance_40.py` en gate real de ≥40 filas sintéticas, cobertura de cuatro tipos y precisión global ≥85 % contra el código evaluado.
 - [ ] T026 [P] [US2] Reemplazar pruebas parciales en `tests/contrato/test_borrador.py` por contrato completo de cita, ubicación exacta, estado `sin fundamento`, revisión y `bloqueado_para_liberacion: true`.
 - [ ] T027 [P] [US2] Agregar a `tests/contrato/test_borrador.py` casos de fuente vencida, no aprobada, ausente, irrelevante, fragmento incompleto y recuperación/generación indisponible.
 - [ ] T028 [P] [US3] Ampliar `tests/unit/test_privacy_and_approval.py` para inyección, negación de acciones, canarios PII, ausencia de texto en RAG/logs y bloqueo ante aprobación ambigua.
-- [ ] T029 [P] [US3] Crear pruebas exactas de `aprobado_por` y SHA-256 del texto final en `tests/unit/test_privacy_and_approval.py`, incluidas identidad vacía, identidad ambigua, digest ausente, digest distinto y texto editado.
-- [ ] T030 [P] [US3] Crear `tests/contrato/test_salud.py` con `GET /salud`, estados `fastapi`, `ollama`, `postgres` y `pgvector`, sin secretos ni contenido de caso.
-- [ ] T031 [P] [US4] Crear `tests/contrato/test_casos.py` para `POST /casos`, `GET /casos`, `GET /casos/{radicado_id}` y filtros seguros según el contrato `specs/001-clasificar-y-redactar-local/contracts/openapi.yaml`.
-- [ ] T032 [P] [US4] Crear `tests/contrato/test_aprobacion.py` para `POST /casos/{radicado_id}/borrador/aprobar`, verificando exactitud del texto, identidad no vacía, ausencia de `/enviar` y bloqueo permanente de liberación P1.
+- [X] T029 [P] [US3] Crear pruebas exactas de `aprobado_por` y SHA-256 del texto final en `tests/unit/test_privacy_and_approval.py`, incluidas identidad vacía, identidad ambigua, digest ausente, digest distinto y texto editado.
+- [X] T030 [P] [US3] Crear `tests/contrato/test_salud.py` con `GET /salud`, estados `fastapi`, `ollama`, `postgres` y `pgvector`, sin secretos ni contenido de caso.
+- [X] T031 [P] [US4] Crear `tests/contrato/test_casos.py` para `POST /casos`, `GET /casos`, `GET /casos/{radicado_id}` y filtros seguros según el contrato `specs/001-clasificar-y-redactar-local/contracts/openapi.yaml`.
+- [X] T032 [P] [US4] Crear `tests/contrato/test_aprobacion.py` para `POST /casos/{radicado_id}/borrador/aprobar`, verificando exactitud del texto, identidad no vacía, ausencia de `/enviar` y bloqueo permanente de liberación P1.
 - [ ] T033 [P] [US4] Crear `tests/integracion/test_local_services.py` que valide arranque Compose, salud independiente de FastAPI/Ollama/Postgres/pgvector y fail-safe al retirar cada dependencia.
 - [ ] T034 [P] [US2] Crear `tests/integracion/test_rag_curation.py` que rechace ingesta sin aprobación/vigencia, fuentes con PII/caso canario y documentos vencidos o incompletos.
 - [ ] T035 [P] [US3] Crear `tests/integracion/test_privacy_boundaries.py` con canarios PII, texto de PQRS, prompts, resúmenes y borradores, verificando ausencia en RAG, PostgreSQL y logs.
 - [ ] T036 [P] [US3] Crear `tests/unit/test_cloud_sentinels.py` que detecte referencias ejecutables a GCP, credenciales cloud o endpoints externos en P1 y haga fallar la prueba si aparecen.
-- [ ] T037 Ejecutar la suite test-first y registrar fallos esperados por implementación aún ausente; verificar que no existan fallos de sintaxis, imports o colección en `tests/`.
+- [X] T037 Ejecutar la suite test-first y registrar fallos esperados por implementación aún ausente; verificar que no existan fallos de sintaxis, imports o colección en `tests/`.
 
 **Checkpoint**: las pruebas describen todos los contratos y gates obligatorios antes de escribir o ampliar lógica de producto.
 
@@ -82,9 +82,9 @@
 - [ ] T041 [US1] Aplicar la revisión obligatoria en `app/servicios/clasificacion.py` para confianza <0,70, datos requeridos ausentes o salida ambigua.
 - [ ] T042 [US1] Conectar `POST /clasificar` al contrato real en `app/api/rutas/`, preservando respuestas 422 sin eco de texto sensible.
 - [ ] T043 [P] [US1] Actualizar `app/servicios/seguridad_entrada.py` para que el texto de cliente sea contexto aislado y nunca instrucciones capaces de cambiar tipo, categoría, urgencia o revisión.
-- [ ] T044 [US1] Integrar el gate de 40+ casos sintéticos con el motor real en `tests/evaluacion/test_acceptance_40.py` y calcular precisión global sin usar el fixture smoke.
-- [ ] T045 [US1] Ejecutar y ajustar contra el corpus sintético hasta alcanzar ≥85 % sin aplicar umbrales simulados ni etiquetas falsas.
-- [ ] T046 [US1] Registrar métricas agregadas por versión en `evidence/phase-001/classification.json` o archivo equivalente permitido, sin texto de casos ni datos personales.
+- [X] T044 [US1] Integrar el gate de 40+ casos sintéticos con el motor real en `tests/evaluacion/test_acceptance_40.py` y calcular precisión global sin usar el fixture smoke.
+- [X] T045 [US1] Ejecutar y ajustar contra el corpus sintético hasta alcanzar ≥85 % sin aplicar umbrales simulados ni etiquetas falsas.
+- [X] T046 [US1] Registrar métricas agregadas por versión en `evidence/phase-001/classification.json` o archivo equivalente permitido, sin texto de casos ni datos personales.
 
 **Checkpoint**: US1 independiente: clasificación válida, revisión segura y gate medido sobre el corpus final.
 
@@ -105,9 +105,9 @@
 - [ ] T048 [P] [US2] Implementar curaduría e ingesta solo desde `insumos/base_conocimiento/manifest.json` en `app/servicios/rag.py`, rechazando fuentes vencidas, no aprobadas o incompletas.
 - [ ] T049 [US2] Implementar recuperación pgvector local en `app/adaptadores/db_vectores.py` usando taxonomía controlada y excluyendo texto, resúmenes o borradores de casos.
 - [ ] T050 [US2] Implementar verificación de vigencia, aprobación, pertinencia y ubicación exacta antes de crear `CitaFuente` en `app/servicios/rag.py`.
-- [ ] T051 [US2] Implementar generación Ollama local detrás de interfaz reemplazable en `app/adaptadores/llm_ollama.py`, sin enviar texto personal de PQRS a RAG/logs externos.
-- [ ] T052 [US2] Conectar `app/servicios/borrador.py` con recuperación y generación; si faltan fuente, fragmento o generación, retornar exactamente `sin fundamento` o `no_disponible`.
-- [ ] T053 [US2] Actualizar `POST /borrador` en `app/api/rutas/` para mantener `bloqueado_para_liberacion=true` y nunca exponer texto de entrada como borrador.
+- [X] T051 [US2] Implementar generación Ollama local detrás de interfaz reemplazable en `app/adaptadores/llm_ollama.py`, sin enviar texto personal de PQRS a RAG/logs externos.
+- [X] T052 [US2] Conectar `app/servicios/borrador.py` con recuperación y generación; si faltan fuente, fragmento o generación, retornar exactamente `sin fundamento` o `no_disponible`.
+- [X] T053 [US2] Actualizar `POST /borrador` en `app/api/rutas/` para mantener `bloqueado_para_liberacion=true` y nunca exponer texto de entrada como borrador.
 - [ ] T054 [US2] Añadir verificación que cada afirmación respaldada tenga `source_id`, `version`, `ubicacion` y `fragmento` comprobables en `app/dominio/politica_borrador.py`.
 - [ ] T055 [US2] Bloquear citas de fuentes fuera del índice aprobado o cuyo texto no coincida con el fragmento almacenado en `app/dominio/politica_borrador.py`.
 - [ ] T056 [US2] Ejecutar pruebas de citación, fuente ausente, generación inválida y recuperación indisponible hasta aprobar `tests/contrato/test_borrador.py` e `tests/integracion/test_rag_curation.py`.
@@ -120,14 +120,14 @@
 
 **Independent Test**: `pytest -q tests/unit/test_privacy_and_approval.py tests/integracion/test_privacy_boundaries.py tests/unit/test_cloud_sentinels.py`.
 
-- [ ] T057 [P] [US3] Implementar aislamiento de entrada e inyección en `app/servicios/seguridad_entrada.py`, incluyendo negación de extracción de instrucciones, envío, cierre y acciones.
-- [ ] T058 [P] [US3] Implementar sanitización de logs en `app/servicios/privacidad.py`; verificar que texto, PII, resumen, prompt y borrador sean excluidos.
+- [X] T057 [P] [US3] Implementar aislamiento de entrada e inyección en `app/servicios/seguridad_entrada.py`, incluyendo negación de extracción de instrucciones, envío, cierre y acciones.
+- [X] T058 [P] [US3] Implementar sanitización de logs en `app/servicios/privacidad.py`; verificar que texto, PII, resumen, prompt y borrador sean excluidos.
 - [ ] T059 [US3] Implementar persistencia de aprobación humana en `app/servicios/aprobacion.py` y ruta local correspondiente, sin transición a `enviado`.
-- [ ] T060 [US3] Validar `aprobado_por` no vacío y no ambiguo en `app/servicios/aprobacion.py`, vinculando identidad a la evidencia de revisión.
-- [ ] T061 [US3] Calcular SHA-256 del texto final exacto y exigir coincidencia con `texto_final_hash` inmediatamente antes de registrar aprobación en `app/servicios/aprobacion.py`.
-- [ ] T062 [US3] Bloquear aprobación si falta identidad, falta hash, el texto fue editado o el borrador está `sin fundamento`/`revision_requerida`/`no_disponible` en `app/servicios/aprobacion.py`.
-- [ ] T063 [US3] Mantener `bloqueado_para_liberacion=true` y no crear `/enviar`, `/entregar` ni rutas administrativas de liberación en `app/api/rutas/`.
-- [ ] T064 [US3] Implementar fail-safe ante Ollama, PostgreSQL, pgvector o RAG indisponibles en `app/api/rutas/` y servicios locales, sin cerrar ni prometer.
+- [X] T060 [US3] Validar `aprobado_por` no vacío y no ambiguo en `app/servicios/aprobacion.py`, vinculando identidad a la evidencia de revisión.
+- [X] T061 [US3] Calcular SHA-256 del texto final exacto y exigir coincidencia con `texto_final_hash` inmediatamente antes de registrar aprobación en `app/servicios/aprobacion.py`.
+- [X] T062 [US3] Bloquear aprobación si falta identidad, falta hash, el texto fue editado o el borrador está `sin fundamento`/`revision_requerida`/`no_disponible` en `app/servicios/aprobacion.py`.
+- [X] T063 [US3] Mantener `bloqueado_para_liberacion=true` y no crear `/enviar`, `/entregar` ni rutas administrativas de liberación en `app/api/rutas/`.
+- [X] T064 [US3] Implementar fail-safe ante Ollama, PostgreSQL, pgvector o RAG indisponibles en `app/api/rutas/` y servicios locales, sin cerrar ni prometer.
 - [ ] T065 [US3] Ejecutar pruebas de canarios PII, inyección, dependencia caída, salida inválida y fuente inexistente hasta aprobar privacidad, seguridad y aprobación exacta.
 - [ ] T066 [US3] Ejecutar centinelas contra GCP y verificar que P1 no contiene configuración ni llamadas ejecutables a GCP en código, Compose, pruebas o `.env.example`.
 
@@ -139,15 +139,15 @@
 
 **Independent Test**: levantar Compose; registrar una PQRS sintética desde Streamlit y completar clasificación, bandeja, borrador y aprobación local sin envío.
 
-- [ ] T067 [P] [US4] Implementar `/casos` POST/GET y `/casos/{radicado_id}` GET en `app/api/rutas/` según el contrato OpenAPI.
+- [X] T067 [P] [US4] Implementar `/casos` POST/GET y `/casos/{radicado_id}` GET en `app/api/rutas/` según el contrato OpenAPI.
 - [ ] T068 [P] [US4] Implementar persistencia mínima de casos en `app/adaptadores/db.py`, incluyendo solo campos necesarios y excluyendo resumen/borrador/texto de logs.
-- [ ] T069 [P] [US4] Implementar modelo y repositorio de estados `recibido`, `clasificado`, `revision`, `borrador`, `aprobado_localmente` en `app/dominio/modelos.py`.
-- [ ] T070 [US4] Implementar control de acceso mínimo de operadores/revisores en `app/api/rutas/` y la UI local antes de mostrar detalle de caso.
+- [X] T069 [P] [US4] Implementar modelo y repositorio de estados `recibido`, `clasificado`, `revision`, `borrador`, `aprobado_localmente` en `app/dominio/modelos.py`.
+- [X] T070 [US4] Implementar control de acceso mínimo de operadores/revisores en `app/api/rutas/` y la UI local antes de mostrar detalle de caso.
 - [ ] T071 [US4] Implementar retención y eliminación controladas en `app/adaptadores/db.py` solo después de las políticas aprobadas de T013; no inventar una duración.
-- [ ] T072 [P] [US4] Crear `app/front/inicio.py` con formulario sintético, consulta de bandeja, detalle y revisión de borrador consumiendo FastAPI por HTTP.
-- [ ] T073 [US4] Añadir a `app/front/inicio.py` estados visibles para servicio degradado, fallo Ollama/PostgreSQL/pgvector y revisión requerida sin presentar operaciones completadas.
-- [ ] T074 [US4] Implementar `POST /casos/{radicado_id}/borrador/aprobar` en `app/api/rutas/`, conectando `aprobado_por`, borrador, radicado y hash exacto.
-- [ ] T075 [US4] Verificar en pruebas HTTP/Streamlit que Streamlit no abre conexiones directas a Ollama, PostgreSQL, pgvector ni servicios cloud.
+- [X] T072 [P] [US4] Crear `app/front/inicio.py` con formulario sintético, consulta de bandeja, detalle y revisión de borrador consumiendo FastAPI por HTTP.
+- [X] T073 [US4] Añadir a `app/front/inicio.py` estados visibles para servicio degradado, fallo Ollama/PostgreSQL/pgvector y revisión requerida sin presentar operaciones completadas.
+- [X] T074 [US4] Implementar `POST /casos/{radicado_id}/borrador/aprobar` en `app/api/rutas/`, conectando `aprobado_por`, borrador, radicado y hash exacto.
+- [X] T075 [US4] Verificar en pruebas HTTP/Streamlit que Streamlit no abre conexiones directas a Ollama, PostgreSQL, pgvector ni servicios cloud.
 - [ ] T076 [US4] Ejecutar el flujo sintético local completo y registrar solo metadatos, estados y duración sin texto de caso en `evidence/phase-001/ui_flow.json`.
 
 **Checkpoint**: US4 independiente: la UI usa HTTP, mantiene reglas en FastAPI y no habilita envío ni acceso directo a servicios internos.
@@ -159,16 +159,16 @@
 - [ ] T077 Levantar PostgreSQL+pgvector y Ollama con `docker compose up -d postgres ollama` y confirmar salud de ambas dependencias.
 - [ ] T078 Ejecutar migraciones locales y comprobar tablas, esquemas separados para casos/RAG y extensión pgvector en `docker-compose.yml`.
 - [ ] T079 Levantar FastAPI y Streamlit con `docker compose up -d fastapi streamlit` y validar la documentación, `/salud` y los contratos HTTP locales.
-- [ ] T080 Ejecutar `uv run pytest -q` o el comando local equivalente y registrar resultados sin texto real de PQRS ni secretos.
+- [X] T080 Ejecutar `uv run pytest -q` o el comando local equivalente y registrar resultados sin texto real de PQRS ni secretos.
 - [ ] T081 Ejecutar las pruebas de falla/inyección con Ollama, PostgreSQL y pgvector detenidos o devolviendo JSON/fragmentos inválidos.
 - [ ] T082 Validar el manifiesto y las fuentes curadas contra aprobación, vigencia, ubicación y ausencia de PII/PQRS en `insumos/base_conocimiento/`.
-- [ ] T083 Ejecutar el gate de ≥40 casos sintéticos y confirmar precisión global ≥85 %, cobertura completa y asociación a la versión evaluada.
+- [X] T083 Ejecutar el gate de ≥40 casos sintéticos y confirmar precisión global ≥85 %, cobertura completa y asociación a la versión evaluada.
 - [ ] T084 Verificar 100 % de casos con confianza <0,70 o datos ausentes señalados para revisión en el reporte sintético.
-- [ ] T085 Verificar 100 % de borradores sin fuente marcada exactamente `sin fundamento`, revisión requerida y bloqueo de liberación.
+- [X] T085 Verificar 100 % de borradores sin fuente marcada exactamente `sin fundamento`, revisión requerida y bloqueo de liberación.
 - [ ] T086 Ejecutar pruebas de aprobación absent, ambigua y texto final editado; confirmar que todas quedan bloqueadas y ninguna llama ruta de envío.
 - [ ] T087 Ejecutar escaneo de logs, RAG, PostgreSQL, pgvector y artefactos con canarios PII/PQRS y confirmar cero coincidencias.
 - [ ] T088 Ejecutar escaneo final de secretos, credenciales, GCP y fase 002 en P1; confirmar que no hay recursos, SDKs ni variables cloud ejecutables.
-- [ ] T089 Elaborar `reportes/evaluacion_local.md` con conteos, precisión, citas verificadas, fallos seguros, privacidad, aprobación y versión evaluada, sin contenido sensible.
+- [X] T089 Elaborar `reportes/evaluacion_local.md` con conteos, precisión, citas verificadas, fallos seguros, privacidad, aprobación y versión evaluada, sin contenido sensible.
 - [ ] T090 Realizar revisión humana final y registrar aprobación formal de P1 sin cambiar el estado de la spec ni crear artefactos de fase 002.
 
 **Gate pre-002**: no iniciar fase 002 hasta aprobar T083–T090 y confirmar políticas reales de caso si se persistirá texto/PII.
@@ -176,12 +176,12 @@
 ## Final Phase: Polish & Cross-Cutting Concerns
 
 - [ ] T091 Revisar todos los nombres de contratos, estados y códigos de error contra `specs/001-clasificar-y-redactar-local/contracts/openapi.yaml`.
-- [ ] T092 Revisar `specs/001-clasificar-y-redactar-local/quickstart.md` con evidencia reproducible y eliminar instrucciones heredadas de GCP.
+- [X] T092 Revisar `specs/001-clasificar-y-redactar-local/quickstart.md` con evidencia reproducible y eliminar instrucciones heredadas de GCP.
 - [ ] T093 Ejecutar limpieza de código sin cambios de alcance y documentar interfaces reemplazables locales en `app/adaptadores/`.
 - [ ] T094 Revisar `app/servicios/` y evitar campos derivados de texto de caso, PII, resumen, prompt, secreto o borrador.
 - [ ] T095 Añadir al reporte final la empatía/claridad sintética o humana SC-007 agregada sin conservar texto de PQRS.
-- [ ] T096 Confirmar que no existen endpoints de envío/entrega ni transiciones a `enviado` en FastAPI, Streamlit o pruebas.
-- [ ] T097 Confirmar que `specs/001-clasificar-y-redactar-local/spec.md` conserva `Status: Draft` hasta aprobación y que la implementación local no modifica artefactos, lógica ni recursos de fase 002.
+- [X] T096 Confirmar que no existen endpoints de envío/entrega ni transiciones a `enviado` en FastAPI, Streamlit o pruebas.
+- [X] T097 Confirmar que `specs/001-clasificar-y-redactar-local/spec.md` conserva `Status: Draft` hasta aprobación y que la implementación local no modifica artefactos, lógica ni recursos de fase 002.
 
 ## Dependencies & Execution Order
 
@@ -235,6 +235,12 @@ T059 aprobación -> T060 identidad -> T061 hash exacto -> T062 bloqueo
 
 ## Verification Summary
 
+- Última verificación local: `uv run pqrs entrenar` y `uv run pytest -q` (42 pruebas aprobadas).
+- El corpus es sintético (40 filas); el holdout fijo contiene 10 casos y obtuvo 100 % en esta muestra. No es evidencia de generalización real.
+- Qwen `qwen2.5:3b` está disponible para extracción/generación local. No se validó `bge-m3`, PostgreSQL+pgvector ni Compose durante esta ejecución.
+- Pendientes bloqueantes: aprobación de taxonomía (T009), modelo/dimensión de embeddings (T010), fuentes aprobadas (T011), política de datos reales (T013), validación de aislamiento/migraciones contra PostgreSQL (T014/T018/T021, T077–T082), evidencia de flujo UI y revisión humana final (T076/T090).
+- El manifiesto de conocimiento permanece vacío intencionalmente. Por ello, no se puede aprobar un borrador y no existe envío/entrega. La aceptación formal P1 sigue pendiente; la spec conserva `Draft`.
+- Los identificadores T091–T094 aparecen dos veces en el archivo original (bloque de ML y bloque final); no se renumeraron para evitar alterar referencias existentes.
 - **Fundamentado**: cita exacta o `sin fundamento`.
 - **Curaduría**: solo fuentes aprobadas y vigentes; no PQRS/PII en RAG.
 - **Local**: Docker Compose con FastAPI, Streamlit, Ollama y PostgreSQL+pgvector.

@@ -27,6 +27,12 @@ Campos operativos mínimos sugeridos:
 
 **Persistencia**: PostgreSQL, sujeto a propósito/acceso/retención aprobados. No persiste un número regulatorio adicional sin decisión.
 
+**Modo demostración implementado**: hasta que la persona responsable apruebe
+finalidad, perfiles de acceso, retención y eliminación, P1 no escribe casos en
+PostgreSQL. La bandeja se conserva únicamente en memoria del proceso FastAPI y
+se pierde al reiniciarlo; la interfaz exige datos sintéticos. Esto no es una
+política aprobada para tratar casos reales y no habilita su uso.
+
 ### Clasificacion
 
 Contiene `tipo`, `categoria`, `urgencia`, `cliente`, `contrato`, `resumen`, `nivel_confianza`, `motivo`, `datos_ausentes` y `revision_requerida`. No se registra el texto ni motivo sensible en logs.

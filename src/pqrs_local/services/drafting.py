@@ -1,9 +1,14 @@
 """Servicio consultivo de borradores."""
 
+from pqrs_local.adapters.ollama_local import (
+    OllamaOutputError,
+    OllamaUnavailableError,
+    generate_grounded_draft,
+)
 from pqrs_local.domain.models import BorradorRequest, BorradorResponse
-from pqrs_local.services.draft_policy import unfounded
+from pqrs_local.services.draft_policy import grounded, unfounded
 from pqrs_local.services.input_safety import sanitize_for_controlled_context
-from pqrs_local.services.rag import retrieve_approved_sources
+from pqrs_local.services.rag import RagUnavailableError, retrieve_approved_sources
 
 
 def prepare_draft(request: BorradorRequest) -> BorradorResponse:
@@ -11,7 +16,7 @@ def prepare_draft(request: BorradorRequest) -> BorradorResponse:
     controlled_context = sanitize_for_controlled_context(request.texto_pqrs)
     try:
         citations = retrieve_approved_sources(controlled_context)
-    except Exception:
+    except RagUnavailableError:
         return BorradorResponse(
             texto_borrador=None,
             estado="no_disponible",
@@ -24,5 +29,15 @@ def prepare_draft(request: BorradorRequest) -> BorradorResponse:
     if not citations:
         return unfounded()
 
-    # El servicio P1 no genera texto sin una integración real aprobada.
-    return unfounded("No existe un generador aprobado disponible en el entorno local")
+    try:
+        draft_text = generate_grounded_draft(request.texto_pqrs, citations)
+    except (OllamaUnavailableError, OllamaOutputError):
+        return BorradorResponse(
+            texto_borrador=None,
+            estado="no_disponible",
+            citas=[],
+            revision_requerida=True,
+            bloqueado_para_liberacion=True,
+            motivo_revision="El generador local no está disponible o devolvió una salida inválida",
+        )
+    return grounded(draft_text, citations)

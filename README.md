@@ -17,6 +17,74 @@
 
 > **Alcance técnico vigente:** este README conserva la propuesta académica original, incluidos AppSheet, Make, Sheets y correo. No implica que esos componentes estén implementados ni que pertenezcan a las fases activas. La fase 001 construye y evalúa localmente FastAPI + Streamlit, Ollama y PostgreSQL + pgvector; la fase 002 solo despliega esa versión aceptada en GCP y la destruye al terminar. Consulta [`PROMPT_SPEC.md`](PROMPT_SPEC.md) y `specs/` para el alcance aprobado.
 
+## Ejecutar el prototipo local (spec 001)
+
+La aplicación de curso usa FastAPI para reglas y API, Streamlit como interfaz HTTP,
+scikit-learn para clasificar el tipo y Ollama local (`qwen2.5:3b`) para extraer
+campos. PostgreSQL/pgvector está preparado mediante migraciones SQL, pero los
+casos de esta versión de demostración se mantienen **solo en memoria**. No uses
+datos reales hasta que se aprueben finalidad, roles, retención y eliminación.
+
+### Requisitos
+
+- Python 3.12 y `uv`.
+- Ollama local con `qwen2.5:3b` disponible. Si Ollama no está iniciado, ejecuta
+  `ollama serve` en otra terminal.
+- Para RAG futuro: PostgreSQL 16 con pgvector y Ollama `bge-m3`. El manifiesto
+  `insumos/base_conocimiento/manifest.json` está intencionalmente vacío: no hay
+  fuentes aprobadas, por lo que la aplicación responde `sin fundamento` y bloquea
+  los borradores.
+
+### Instalar y entrenar
+
+Desde la raíz del repositorio, en PowerShell:
+
+```powershell
+uv sync --extra test
+uv run pqrs entrenar
+```
+
+El entrenamiento usa el corpus académico sintético versionado en
+`tests/evaluation/fixtures/pqrs_acceptance_40.csv`, una partición estratificada
+fija y guarda el modelo y metadatos en `app/models/v1/`. El reporte agregado queda
+en `reportes/evaluacion_local.md`; mide solo diez ejemplos de holdout y no prueba
+generalización a PQRS reales.
+
+### Iniciar los servicios
+
+Terminal 1 — FastAPI:
+
+```powershell
+uv run uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+Terminal 2 — Streamlit:
+
+```powershell
+uv run streamlit run app/front/inicio.py --server.address 127.0.0.1 --server.port 8501
+```
+
+Abre <http://127.0.0.1:8501>. La interfaz permite crear un radicado sintético,
+ver la bandeja y preparar un borrador consultivo. No hay endpoint ni botón de
+envío. La API ofrece <http://127.0.0.1:8000/docs>, `/salud`,
+`POST /ml/clasificar` y los endpoints `/casos`.
+
+Si se configura `PQRS_API_KEY` como variable de entorno local, configura el mismo
+valor para Streamlit y FastAPI. No guardes ese secreto ni un archivo `.env` en
+Git. Los servicios externos se consultan únicamente en `localhost` o dentro de
+la red local de Compose.
+
+### Verificar
+
+```powershell
+uv run pytest -q
+Invoke-RestMethod http://127.0.0.1:8000/salud
+```
+
+El estado `degraded` es esperado si PostgreSQL/pgvector u Ollama no están
+disponibles. Sin Ollama, los casos se marcan para revisión; sin fuentes curadas,
+los borradores permanecen bloqueados como `sin fundamento`.
+
 > **Nota sobre los laboratorios.** Hoy están publicados los laboratorios 1 a 9. La ficha «¿sí requiere ML?» (sección 2.5) es el producto del [Laboratorio 9](../../../src/modulo_2_construir/laboratorio_9/), que trae el formato completo de formulación (8 campos) y las 10 verificaciones de una buena formulación. Las fases de Machine Learning (semanas 9 y 10) y de automatización (semanas 11 a 14) se basan en el tema y el producto que la hoja **IA** del plan define para cada sesión. Cuando se publiquen los laboratorios 10 a 20, conviene ajustar los detalles a cada guía.
 
 ## Contenido

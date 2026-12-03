@@ -1,6 +1,6 @@
 # Guía de validación local — P1
 
-Esta guía describe validación prevista. No ejecuta código ni servicios.
+Esta guía presenta los pasos reproducibles para validar y ejecutar el producto local.
 
 ## Prerrequisitos
 
@@ -18,6 +18,32 @@ Esta guía describe validación prevista. No ejecuta código ni servicios.
 No se requieren proyecto, credencial, SDK, región, bucket, secreto o cliente GCP.
 
 ## Preparar el entorno
+
+### Ejecución directa de Python
+
+Para desarrollar sin iniciar Compose:
+
+```powershell
+uv sync --extra test
+uv run pqrs entrenar
+uv run uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+En otra terminal:
+
+```powershell
+uv run streamlit run app/front/inicio.py --server.address 127.0.0.1 --server.port 8501
+```
+
+Ollama debe estar activo en `http://127.0.0.1:11434` con `qwen2.5:3b`.
+El corpus de aceptación es sintético; el modelo informa la precisión del holdout
+fijo de diez casos. Los casos se mantienen volátiles, sin persistencia de texto.
+Como `insumos/base_conocimiento/manifest.json` no contiene fuentes aprobadas, el
+resultado de borrador es `sin fundamento` y siempre queda bloqueado.
+
+### Ejecución con Docker Compose
+
+Cuando Docker esté disponible:
 
 ```powershell
 docker compose up -d postgres ollama

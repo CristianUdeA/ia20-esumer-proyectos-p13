@@ -51,3 +51,26 @@ def test_unavailable_generation_or_retrieval_fails_closed():
         "revision_requerida",
         "no_disponible",
     }
+
+
+def test_grounded_draft_includes_exact_verifiable_source_reference():
+    from pqrs_local.domain.models import CitaFuente
+    from pqrs_local.services.draft_policy import grounded
+
+    fragment = "La solicitud se tramita según el procedimiento vigente."
+    result = grounded(
+        "Gracias por comunicarse.",
+        [
+            CitaFuente(
+                source_id="fuente-sintetica",
+                version="1",
+                ubicacion="sección 2",
+                fragmento=fragment,
+            )
+        ],
+    )
+
+    assert fragment in result.texto_borrador
+    assert result.citas[0].source_id == "fuente-sintetica"
+    assert result.revision_requerida is True
+    assert result.bloqueado_para_liberacion is True

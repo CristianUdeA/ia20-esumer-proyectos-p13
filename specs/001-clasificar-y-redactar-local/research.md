@@ -14,12 +14,12 @@
 
 - **Decisión**: usar Ollama local para generación y embeddings, mediante puertos/adaptadores reemplazables.
 - **Racional**: cumple el requisito local y evita llamadas remotas.
-- **Pendiente**: modelo concreto, tamaño y compatibilidad de embeddings; debe registrar el identificador y la dimensión antes de evaluar.
+- **Modelos locales**: `qwen2.5:3b` para extracción/generación y `bge-m3` de 1024 dimensiones para embeddings. La etiqueta de Qwen fue verificada en la instalación local del equipo. No se verificó que `bge-m3` esté descargado; el índice queda vacío mientras falte el modelo o no existan fuentes aprobadas.
 - **Alternativa**: proveedores remotos, prohibidos en P1.
 
 ### D3. PostgreSQL+pgvector
 
-- **Decisión**: PostgreSQL almacena casos mínimos y pgvector el índice RAG.
+- **Decisión**: PostgreSQL aloja esquemas separados para metadatos de casos y pgvector para fuentes aprobadas. El prototipo actual no persiste casos ni texto real.
 - **Racional**: la persistencia y la recuperación vectorial pueden operar juntas localmente.
 - **Control**: tablas/esquemas separados para casos y conocimiento; no mezclar texto de casos con fuentes.
 - **Pendiente**: finalidad, acceso mínimo, retención y eliminación antes de datos reales. No se fija duración.
@@ -28,7 +28,9 @@
 
 - **Decisión**: el motor local extrae JSON, valida enums y aplica revisión si la confianza es <0,70 o faltan datos.
 - **Racional**: conserva fallos seguros y permite medir contra etiquetas sintéticas.
-- **Pendiente**: algoritmo/modelo final, taxonomía de categoría/urgencia y calibración. Debe alcanzarse ≥85 % sobre ≥40 casos.
+- **Modelo**: TF-IDF + regresión logística scikit-learn; Naive Bayes se calcula como línea base. El entrenamiento fijo usa 30/10, estratificado, `random_state=42`; corpus SHA-256 `26f8fc831efcefe87bb187c03d1bf40efa5a1a2c3aefbe074f41b0e2ef8249a8`.
+- **Taxonomía**: solo etiquetas académicas sintéticas provisionales. La aprobación institucional de categorías y urgencias sigue pendiente.
+- **Resultado local**: la versión del modelo y el holdout se reportan en `reportes/evaluacion_local.md`; no constituyen una evaluación representativa de producción.
 
 ### D5. RAG curado
 
@@ -40,7 +42,7 @@
 
 - **Decisión**: FastAPI contiene reglas, persistencia y controles; Streamlit consume HTTP.
 - **Racional**: evita duplicar lógica y facilita contrato/API verificable.
-- **Pendiente**: diseño visual y flujos detallados de UI; no altera contratos.
+- **Implementación local**: la UI de radicación, bandeja y revisión consume únicamente la API FastAPI por HTTP.
 
 ### D7. Pruebas locales
 

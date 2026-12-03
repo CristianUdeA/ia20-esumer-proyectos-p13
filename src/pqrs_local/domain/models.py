@@ -71,3 +71,12 @@ class SaludResponse(BaseModel):
 
     status: Literal["ok", "degraded"]
     components: dict[str, Literal["ready", "unavailable", "not_configured"]]
+
+
+class MLClassificationResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    tipo: TipoPQRS
+    confianza: float = Field(ge=0.0, le=1.0)
+    version_modelo: str
+    revision_requerida: bool

@@ -3,8 +3,8 @@ info:
   title: PQRS local
   version: 1.0.0-local
   description: >-
-    Contrato local P1 con FastAPI. FastAPI persiste/valida; Streamlit consume
-    HTTP. Ollama, PostgreSQL y pgvector son locales. No existe operación de envío.
+    Contrato local P1 con FastAPI. Streamlit consume HTTP. Los casos de demostración
+    son volátiles hasta aprobación de políticas. No existe operación de envío.
 servers:
   - url: http://127.0.0.1:8000
     description: FastAPI local
@@ -37,6 +37,27 @@ paths:
                 $ref: '#/components/schemas/Clasificacion'
         '422':
           $ref: '#/components/responses/ValidationError'
+  /ml/clasificar:
+    post:
+      operationId: clasificarTipoMl
+      description: Clasifica el tipo con scikit-learn local; no entrena por petición.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClasificarRequest'
+      responses:
+        '200':
+          description: Tipo, confianza y versión del modelo evaluado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MLClassificationResponse'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          description: El artefacto de modelo no está disponible
   /borrador:
     post:
       operationId: prepararBorrador
@@ -59,7 +80,7 @@ paths:
   /casos:
     post:
       operationId: radicarCaso
-      description: Registra un caso mínimo en PostgreSQL bajo controles aprobados.
+      description: Registra un caso sintético en memoria; no persiste casos reales.
       requestBody:
         required: true
         content:
@@ -75,15 +96,18 @@ paths:
                 $ref: '#/components/schemas/CasoResumen'
         '422':
           $ref: '#/components/responses/ValidationError'
+        '503':
+          description: El clasificador local no está disponible
     get:
       operationId: listarCasos
-      description: Bandeja local limitada por acceso del operador.
+      description: Bandeja volátil del prototipo local; usar solo datos sintéticos.
       parameters:
         - name: estado
           in: query
           schema:
             type: string
             enum: [recibido, clasificado, revision, borrador, aprobado_localmente]
+          required: false
       responses:
         '200':
           description: Casos visibles al operador
@@ -110,6 +134,26 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CasoDetalle'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /casos/{radicado_id}/borrador:
+    post:
+      operationId: prepararBorradorCaso
+      description: Prepara borrador citado o sin fundamento; nunca libera al cliente.
+      parameters:
+        - name: radicado_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Borrador consultivo siempre bloqueado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BorradorResponse'
         '404':
           $ref: '#/components/responses/NotFound'
   /casos/{radicado_id}/borrador/aprobar:
@@ -205,6 +249,17 @@ components:
           type: array
           items: {type: string}
         revision_requerida: {type: boolean}
+    MLClassificationResponse:
+      type: object
+      additionalProperties: false
+      required: [tipo, confianza, version_modelo, revision_requerida]
+      properties:
+        tipo:
+          type: string
+          enum: [Petición, Queja, Reclamo, Sugerencia]
+        confianza: {type: number, minimum: 0, maximum: 1}
+        version_modelo: {type: string}
+        revision_requerida: {type: boolean}
     Cita:
       type: object
       additionalProperties: false
@@ -238,30 +293,23 @@ components:
       required: [texto_pqrs]
       properties:
         texto_pqrs: {type: string, minLength: 1, maxLength: 50000}
-        canal:
-          type: [string, 'null']
-        datos_operativos:
-          type: object
-          additionalProperties: false
-          properties:
-            cliente: {type: [string, 'null']}
-            contrato: {type: [string, 'null']}
     CasoResumen:
       type: object
-      additionalProperties: false
-      required: [radicado_id, estado, revision_requerida, creado_en]
+      required: [radicado_id, estado, revision_requerida, tipo, confianza, creado_en, persistencia]
       properties:
         radicado_id: {type: string, format: uuid}
         estado:
           type: string
           enum: [recibido, clasificado, revision, borrador, aprobado_localmente]
         revision_requerida: {type: boolean}
+        tipo: {type: string, enum: [Petición, Queja, Reclamo, Sugerencia]}
+        confianza: {type: number, minimum: 0, maximum: 1}
         creado_en: {type: string, format: date-time}
+        persistencia: {type: string, enum: [volatil]}
     CasoDetalle:
       allOf:
         - $ref: '#/components/schemas/CasoResumen'
         - type: object
-          additionalProperties: false
           required: [texto_pqrs, clasificacion, borrador]
           properties:
             texto_pqrs: {type: [string, 'null']}
@@ -273,6 +321,7 @@ components:
               oneOf:
                 - $ref: '#/components/schemas/BorradorResponse'
                 - type: 'null'
+      unevaluatedProperties: false
     AprobacionRequest:
       type: object
       additionalProperties: false
@@ -280,13 +329,20 @@ components:
       properties:
         aprobado_por: {type: string, minLength: 1}
         texto_final: {type: string, minLength: 1}
-        texto_final_hash: {type: string, minLength: 64, maxLength: 64}
+        texto_final_hash:
+          type: string
+          minLength: 64
+          maxLength: 64
+          pattern: '^[a-fA-F0-9]{64}$'
     AprobacionResponse:
       type: object
       additionalProperties: false
-      required: [registrada, bloqueado_para_liberacion]
+      required: [radicado_id, estado, aprobado_por, texto_final_hash, bloqueado_para_liberacion]
       properties:
-        registrada: {type: boolean}
+        radicado_id: {type: string, format: uuid}
+        estado: {type: string, enum: [aprobado_localmente]}
+        aprobado_por: {type: string}
+        texto_final_hash: {type: string, minLength: 64, maxLength: 64}
         bloqueado_para_liberacion:
           type: boolean
           const: true
@@ -299,16 +355,17 @@ components:
         components:
           type: object
           additionalProperties: false
-          required: [fastapi, ollama, postgres, pgvector]
+          required: [fastapi, clasificador, ollama, postgres, pgvector]
           properties:
             fastapi: {type: string, enum: [ready, unavailable]}
+            clasificador: {type: string, enum: [ready, unavailable]}
             ollama: {type: string, enum: [ready, unavailable, not_configured]}
             postgres: {type: string, enum: [ready, unavailable, not_configured]}
             pgvector: {type: string, enum: [ready, unavailable, not_configured]}
     ErrorResponse:
       type: object
       additionalProperties: false
-      required: [code, message, review_required]
+      required: [code, message]
       properties:
         code: {type: string}
         message: {type: string}

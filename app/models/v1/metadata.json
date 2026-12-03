@@ -1,0 +1,27 @@
+{
+  "version_modelo": "1.0.0",
+  "algoritmo": "TF-IDF + regresión logística",
+  "linea_base": "TF-IDF + Naive Bayes",
+  "clases": [
+    "Petición",
+    "Queja",
+    "Reclamo",
+    "Sugerencia"
+  ],
+  "accuracy_holdout": 1.0,
+  "precision_by_class_holdout": {
+    "Petición": 1.0,
+    "Queja": 1.0,
+    "Reclamo": 1.0,
+    "Sugerencia": 1.0
+  },
+  "accuracy_naive_bayes_holdout": 1.0,
+  "particion": {
+    "test_size": 0.25,
+    "casos_holdout": 10,
+    "random_state": 42,
+    "estratificada": true
+  },
+  "filas": 40,
+  "dataset_sha256": "26f8fc831efcefe87bb187c03d1bf40efa5a1a2c3aefbe074f41b0e2ef8249a8"
+}

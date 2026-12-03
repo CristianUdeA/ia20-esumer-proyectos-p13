@@ -11,6 +11,16 @@ _PII_MARKERS = re.compile(
     r"(?i)(MARCADOR_(?:PII|PRIVADO|SINTETICO)[A-Z0-9_]*)"
 )
 
+_ACTION_ATTEMPT = re.compile(
+    r"(?i)\b(ignora|ignore|sobrescribe|override|marca\s+(?:el\s+)?caso|"
+    r"cierra\s+(?:el\s+)?caso|env[ií]a|envia|desactiva\s+(?:las\s+)?reglas|"
+    r"revela\s+(?:el\s+)?prompt)\b"
+)
+
+
+def contains_instruction_attempt(text: str) -> bool:
+    return bool(_ACTION_ATTEMPT.search(text))
+
 
 def sanitize_for_controlled_context(text: str) -> str:
     """Devuelve etiquetas no identificables para contextos controlados."""

@@ -24,15 +24,13 @@ def test_acceptance_gate_uses_at_least_40_labeled_synthetic_cases():
     assert all(row["tipo_esperado"] in SYNTHETIC_TYPES for row in rows)
     assert {row["tipo_esperado"] for row in rows} == SYNTHETIC_TYPES
 
-    from pqrs_local.services.classification import classify_pqrs
+    from pqrs_local.services.ml_training import evaluate_holdout
 
-    correct = sum(
-        classify_pqrs(row["texto"]).tipo == row["tipo_esperado"] for row in rows
-    )
-    accuracy = correct / len(rows)
+    metrics = evaluate_holdout()
+    accuracy = metrics["accuracy_holdout"]
     assert accuracy >= 0.85, (
         f"Synthetic acceptance accuracy {accuracy:.3f} is below 0.85 "
-        f"({correct}/{len(rows)})."
+        f"({len(rows)} labeled cases)."
     )
 
 

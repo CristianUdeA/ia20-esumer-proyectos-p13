@@ -108,7 +108,7 @@ insumos/base_conocimiento/ # fuentes aprobadas + manifest.json (sin PII)
 docker-compose.yml · Dockerfile · .gcloudignore · .env.example · pyproject.toml · uv.lock
 ```
 
-**Estado de implementación**: parcial. Existe FastAPI/modelos/pruebas iniciales y stubs, pero no se verificó el arranque completo ni la infraestructura local. No existe Streamlit, Docker Compose ni persistencia PostgreSQL/pgvector confirmada en el repositorio. Este plan no ejecuta ni modifica código.
+**Estado de implementación (2026-12-02)**: la aplicación Python local ya tiene clasificación scikit-learn, extracción/generación por adaptador Ollama, API FastAPI, UI Streamlit HTTP, manifiesto vacío, curación RAG/pgvector y migración SQL. La suite local pasa y FastAPI/Streamlit/Qwen fueron verificados por HTTP. La evaluación sintética alcanza 100 % en una partición fija de 10 ejemplos; no demuestra generalización. Docker y PostgreSQL no se verificaron porque el daemon no está activo. No hay fuentes aprobadas ni se descargó `bge-m3`; por eso RAG no produce respuestas fundamentadas y la persistencia de casos reales permanece deshabilitada.
 
 ## Trazabilidad de requisitos
 
